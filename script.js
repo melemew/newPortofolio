@@ -174,81 +174,13 @@ const dataSkills = fetch('data/skills.json')
     })
 
 
-// nambahin class di tag P
-p.forEach(e => e.classList.add('no-select'));
-
-// JavaScript tambahan untuk cegah klik kanan & copy event
-// cegah menu konteks (klik kanan)
-    // document.addEventListener('contextmenu', function(e){
-    //     e.preventDefault();
-    // });
-
-    // cegah shortcut copy / cut
-    document.addEventListener('copy', function(e){
-        e.preventDefault();
-        // optional: beri pesan ke clipboard
-        // e.clipboardData.setData('text/plain', 'Konten tidak boleh disalin.');
-    });
-    document.addEventListener('cut', function(e){
-        e.preventDefault();
-    });
-
-    // kompatibilitas lama (IE): cegah selectstart
-    document.addEventListener('selectstart', function(e){
-        // jika mau izinkan seleksi di area tertentu, cek e.target
-        e.preventDefault();
-    });
-
-
-
-
-
-
-
-
-
-
-// clear form before unload   
-window.addEventListener('scroll', reveal);
-    
-function reveal(){  
-    var reveals = document.querySelectorAll('.reveal');
-    
-    for(var i = 0; i < reveals.length; i++){
-    
-        var windowheight = window.innerHeight;
-        var revealtop = reveals[i].getBoundingClientRect().top;
-        var revealpoint = 180;
-    
-        if(revealtop < windowheight - revealpoint){
-            reveals[i].classList.add('active');
+// kartu proyek muncul sekali saat terlihat
+const cardObserver = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+        if (e.isIntersecting) {
+            e.target.classList.add('active');
+            cardObserver.unobserve(e.target);
         }
-        else{
-            reveals[i].classList.remove('active');
-        }
-    }
-}
-
-
-
-
-// marking the navbar link
-const headerUl = document.querySelector('header nav ul');
-headerUl.addEventListener('click', (e) => {
-
-    if (document.querySelector('.marked')) {
-        const mark = document.querySelector('.marked');
-
-        mark.classList.remove('marked');
-    }
-
-    if (e.target.classList.contains('link')) {
-        // alert('hello');
-        // e.preventDefault();
-
-        e.target.classList.add('marked');
-    }
-    
-    // console.log(e.target);
-    
-});
+    });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => cardObserver.observe(el));

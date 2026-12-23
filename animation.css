@@ -1,22 +1,6 @@
-/* bagian services */
-.webdiv.reveal {
-    opacity: 0;
-    transform: translateY(-500px);
-    transition: 1s ease;
-}
-
-.appdiv.reveal {
-    opacity: 0;
-    transform: translateY(-150px);
-    transition: 1s ease;
-}
-
-.appdiv.reveal.active {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.webdiv.reveal.active {
-    opacity: 1;
-    transform: translateY(0);
+/* bagian projects */
+.reveal { opacity: 0; transform: translateY(30px); transition: .6s ease; }
+.reveal.active { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
 }

@@ -219,7 +219,7 @@ const raycaster = new THREE.Raycaster();
 const mouse = {}
 
 
-window.addEventListener('mousedown', e => {
+renderer.domElement.addEventListener('pointerdown', e => {
     const rect = container.getBoundingClientRect();
     
 
@@ -233,7 +233,7 @@ window.addEventListener('mousedown', e => {
 
     hits.forEach(i => {
 
-        if (Object.keys(i.object.userData).length !== 0 && i.object.name !== 'matahari') {
+        if (i.object.userData.title && i.object.name !== 'matahari') {
             // console.log(i.object.userData);
             // console.log('hello');
             
@@ -242,7 +242,7 @@ window.addEventListener('mousedown', e => {
             i.object.userData.title;
             document.getElementById("exp-desc").innerHTML =
             i.object.userData.desc;
-        } else if (i.object.name === 'matahari'  && Object.keys(i.object.userData).length !== 0)     {
+        } else if (i.object.name === 'matahari') {
             document.getElementById("exp-title").textContent = `Education`
             document.getElementById("exp-desc").innerHTML = 
             `<ul>
@@ -404,7 +404,21 @@ window.addEventListener('resize', () => {
     }
 
 
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    cam.aspect = container.clientWidth / container.clientHeight;
-    cam.updateProjectionMatrix();
+
 });
+
+// ukuran kanvas mengikuti wadahnya; di layar sempit sudut pandang diperlebar
+// supaya semua orbit planet tetap terlihat
+function fitScene() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
+    const aspect = w / h;
+    const half = Math.tan(THREE.MathUtils.degToRad(22.5)) * Math.max(1, 2.1 / aspect);
+    cam.fov = THREE.MathUtils.radToDeg(Math.atan(half)) * 2;
+    cam.aspect = aspect;
+    cam.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h);
+}
+cam.position.setLength(radius);
+new ResizeObserver(fitScene).observe(container);

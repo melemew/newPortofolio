@@ -1031,3 +1031,74 @@ section.skills {
     height: 460px;
   }
 }
+
+
+/* ===== perbaikan tampilan & responsif ===== */
+:root { --accent: #b57bff; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: auto; overflow-x: hidden; }
+body { font-family: 'Inter', system-ui, sans-serif; }
+input, textarea, button { font-family: inherit; }
+img { max-width: 100%; }
+section { height: auto; }
+
+header { height: auto; min-height: 64px; gap: clamp(12px, 3vw, 40px); padding: 10px 12px; background: rgba(13,22,41,.85); }
+header nav ul { flex-wrap: wrap; justify-content: center; gap: 4px clamp(12px, 3vw, 40px); }
+header nav li a { font-size: clamp(13px, 1.6vw, 17px); display: inline-block; padding: 6px 0; }
+nav li a.marked { color: var(--accent); }
+
+section.hero { min-height: 600px; flex-direction: row; flex-wrap: wrap; gap: 32px; padding: 100px 5% 48px; }
+section.hero .about1 { width: auto; flex: 1 1 420px; max-width: 760px; margin: 0; }
+section.hero .about2 { width: auto; flex: 0 1 420px; aspect-ratio: 1; margin: 0; }
+.hero .about1 div { height: auto; min-height: 1.4em; font-size: clamp(1.5rem, 5.5vw, 3rem); margin-bottom: 14px; border-right-width: .2em; }
+.hero h1 { font-size: 1em; line-height: 1.4; white-space: nowrap; }
+.hero p { text-transform: none; font-size: clamp(15px, 1.8vw, 18px); line-height: 1.7; }
+
+.skills .container { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; width: 100%; max-width: 760px; }
+.skills .container div { width: 100%; max-width: none; margin: 0; cursor: default; }
+
+.exp-container { width: min(92%, 1200px); }
+#three-container { width: auto; flex: 1.4; min-width: 0; height: clamp(300px, 55vw, 460px); }
+.exp-info { width: auto; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.exp-container h3 { color: var(--accent); }
+
+.services { background-color: #0D1629; padding: 40px 4% 20px; }
+.servicecontent { width: 100%; max-width: 1100px; }
+.services .servicetype { width: 100%; height: auto; flex-direction: row; align-items: center; gap: 32px; padding: 24px; border: 1px solid #2b3550; border-radius: 12px; background: #111b31; text-align: left; }
+.services .servicetype > div { flex: 1; min-width: 0; }
+.services .servicetype img { width: 40%; max-width: none; margin: 0; }
+.servicetype h3 { color: var(--accent); font-size: clamp(22px, 3vw, 30px); margin-bottom: 12px; }
+.servicetype p { font-size: clamp(15px, 1.6vw, 18px); line-height: 1.8; margin-bottom: 20px; }
+.servicetype span { color: #e4d0ff; background: none; padding: 0; font-weight: 600; }
+.servicetype .anchorS { width: fit-content; max-width: 100%; margin: 0; }
+.servicetype .anchorS a { display: block; padding: 10px 28px; }
+.servicetype .anchorS, .form-right button { background: var(--accent); color: #12081f; font-weight: 600; box-shadow: none; }
+.servicetype .anchorS:hover, .form-right button:hover { background: #c99bff; box-shadow: none; }
+
+.kontak { padding: 48px clamp(16px, 5vw, 40px); overflow-wrap: anywhere; }
+form { width: 100%; max-width: 900px; }
+form .form-left { flex-wrap: wrap; gap: 12px; }
+.form-left div { flex: 1 1 240px; width: auto; }
+form .form-right { width: 100%; }
+.form-left div input, .form-right textarea { width: 100%; font-size: 16px; height: 44px; }
+.form-right textarea { height: 120px; resize: vertical; }
+.form-right button { width: auto; height: 44px; padding: 0 32px; align-self: flex-start; font-size: 15px; }
+
+@media (max-width: 1023px) {
+  .exp-container { flex-direction: column; }
+  #three-container { flex: none; width: 100%; }
+  section.hero { flex-direction: column; text-align: center; }
+  section.hero .about1 { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .hero .about1 div { margin-inline: auto; }
+  section.hero .about2 { flex: none; width: min(80%, 380px); }
+}
+@media (max-width: 767px) {
+  .services .servicetype { flex-direction: column; padding: 16px; }
+  .services .servicetype img { width: 100%; max-width: 420px; }
+  .services .appdiv img { order: -1; }
+  .form-right button { align-self: stretch; }
+}
+
+/* jarak bawah bagian Experience */
+.pengalaman { padding-bottom: clamp(56px, 8vw, 96px); }
+.exp-container { padding-bottom: 0; }
