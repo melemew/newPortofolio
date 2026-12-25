@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'https://esm.sh/three@0.160.0/examples/jsm/libs/m
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 // ukuran = panjang sisi terbesar model di scene
-function load(url, ukuran, onReady) {
+export function load(url, ukuran, onReady) {
     const group = new THREE.Group();
     loader.load(url, gltf => {
         const model = gltf.scene;

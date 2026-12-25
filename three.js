@@ -2,6 +2,8 @@ import * as THREE from 'https://esm.sh/three@0.160.0';
 import { OrbitControls } from 'https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { createSpace } from './space.js';
+import { createScenery } from './scenery.js';
+import { createFocus } from './focus.js';
 
 
 
@@ -232,7 +234,8 @@ renderer.domElement.addEventListener('pointerdown', e => {
     
     // console.log(hits);
 
-    hits.forEach(i => {
+    hits.slice(0, 1).forEach(i => {
+        fokusKe(i);
 
         if (i.object.userData.title && i.object.name !== 'matahari') {
             // console.log(i.object.userData);
@@ -295,6 +298,33 @@ document.addEventListener('keyup', (e) => {
 
 // ! render & animation
 const updateSpace = createSpace(scene, cam);
+const updateScenery = createScenery(scene);
+const focus = createFocus(scene, cam, orbit, models);
+
+const expTitle = document.getElementById('exp-title');
+const expDesc = document.getElementById('exp-desc');
+const backBtn = document.getElementById('exp-back');
+const awal = { title: expTitle.textContent, desc: expDesc.innerHTML };
+
+backBtn.addEventListener('click', () => {
+    expTitle.textContent = awal.title;
+    expDesc.innerHTML = awal.desc;
+    backBtn.hidden = true;
+    focus.back();
+});
+
+function fokusKe(hit) {
+    let obj = hit.object;
+    while (obj) {
+        const key = Object.keys(models).find(k => models[k] === obj);
+        if (key) {
+            focus.to(key);
+            backBtn.hidden = false;
+            return;
+        }
+        obj = obj.parent;
+    }
+}
 
 let angle = 0;
 let angle2 = 0;
@@ -304,6 +334,8 @@ let body = document.querySelector('html body').clientWidth;
 let dekstop;
 
 function animate() {
+
+    focus.restore();
 
     // ! rotating cam to a model
     // kiri
@@ -387,6 +419,8 @@ function animate() {
 
 
     updateSpace(performance.now());
+    updateScenery();
+    focus.apply();
     renderer.render(scene, cam);
     requestAnimationFrame(animate);
 }

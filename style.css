@@ -1102,3 +1102,6 @@ form .form-right { width: 100%; }
 /* jarak bawah bagian Experience */
 .pengalaman { padding-bottom: clamp(56px, 8vw, 96px); }
 .exp-container { padding-bottom: 0; }
+
+#exp-back { margin-bottom: 12px; padding: 8px 14px; border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); cursor: pointer; }
+#exp-back[hidden] { display: none; }
