@@ -42,3 +42,15 @@ export function rangka(m) {
         for (const k of Object.keys(POLA)) if (t[k]) putar(t[k], new THREE.Quaternion().setFromAxisAngle(X, sudut[k]));
     };
 }
+
+// kotak pembatas berdasarkan vertex setelah digerakkan tulang (Box3.setFromObject salah untuk model ini)
+export function ukur(m) {
+    const kotak = new THREE.Box3(), v = new THREE.Vector3();
+    m.updateMatrixWorld(true);
+    m.traverse(o => {
+        if (!o.isMesh) return;
+        o.skeleton?.update();
+        for (let i = 0; i < o.geometry.attributes.position.count; i++) kotak.expandByPoint(o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld));
+    });
+    return kotak;
+}

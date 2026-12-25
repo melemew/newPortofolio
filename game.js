@@ -1,6 +1,6 @@
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import { rangka } from './rig.js';
+import { rangka, ukur } from './rig.js';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
 
 const $ = id => document.getElementById(id);
@@ -164,8 +164,8 @@ function bangun() {
     };
     posKaset.forEach((p, i) => { p.copy(acakSel()); kaset[i].position.set(p.x, .9, p.z); meja[i].position.set(p.x, 0, p.z); });
     rumah.forEach((p, i) => { p.copy(acakSel()); hantu[i].position.copy(p); hantu[i].visible = false; otak[i] = { ingat: 0, hitung: 0 }; });
-    cam.position.set(awal.x, 1.6, awal.z); cam.rotation.set(0, tembok(awal.x + S, awal.z) ? Math.PI : -Math.PI / 2, 0);
-    platT = [-99, -99]; $('pad').hidden = true;
+    cam.position.set(awal.x + (peran === 'guest' ? .7 : -.7), 1.6, awal.z); cam.rotation.set(0, tembok(awal.x + S, awal.z) ? Math.PI : -Math.PI / 2, 0);
+    platT = [-99, -99]; $('pad').hidden = true; if (sosok) sosok.visible = false;
     info = st.sebab === 'mati' ? `Tertangkap. Labirin berubah. Level ${st.level} diulang.` : st.sebab === 'naik' ? `Checkpoint: level ${st.level}. Labirin baru.` : '';
 }
 
@@ -229,7 +229,7 @@ function gambarTV(t) {
     tvTex.needsUpdate = true;
 }
 const siaran = ['Warga diminta tetap di dalam rumah.', 'Jika melihat wajah tersenyum, jangan membalas.', 'Siaran ini tidak pernah direkam.', 'Hitung temanmu. Pastikan jumlahnya benar.'];
-let waktu = 0, berikut = 40, scare = 0, pelaku, detak = 0, frame = 0;
+let waktu = 0, scare = 0, pelaku, detak = 0, frame = 0;
 
 const pos = V(awal.x, awal.z, 1.6); cam.position.copy(pos);
 const jarak = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -397,6 +397,43 @@ function pikir(h, i, pemain, dt) {
     if (sisa > .01) { h.position.addScaledVector(arah.normalize(), Math.min(sisa, laju * dt)); h.rotation.y = Math.atan2(arah.x, arah.z); }
 }
 
+// ! teror pelan: sosok di ujung lorong, langkah di belakang, lampu padam
+const redup = scene.children.find(o => o.isHemisphereLight);
+scene.fog.density = .13;
+let sosok, dilihat = 0, umur = 0, tungguSosok = 25, jalanLama = 0, tungguPadam = 70, padamSampai = 0;
+const posLama = new THREE.Vector3();
+function langkahPalsu(tunda) {
+    if (!ac) return;
+    const d = ac.createBuffer(1, ac.sampleRate * .12 | 0, ac.sampleRate), x = d.getChannelData(0);
+    for (let n = 0; n < x.length; n++) x[n] = (Math.random() * 2 - 1) * (1 - n / x.length) ** 4;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = d; f.frequency.value = 280; g.gain.value = 1.6;
+    src.connect(f).connect(g).connect(keluaran); src.start(ac.currentTime + tunda);
+}
+function teror(dt) {
+    // kamu berhenti, tapi masih ada dua langkah lagi
+    const bergerak = posLama.distanceTo(cam.position) > .01; posLama.copy(cam.position);
+    if (bergerak) jalanLama += dt;
+    else { if (jalanLama > 4 && Math.random() < .35) { langkahPalsu(.45); langkahPalsu(1); } jalanLama = 0; }
+    if ((tungguPadam -= dt) < 0) { tungguPadam = 60 + Math.random() * 60; padamSampai = waktu + 3; }
+    if (sosok?.visible) {
+        const arah = sosok.position.clone().sub(cam.position).setY(0).normalize();
+        if (cam.getWorldDirection(new THREE.Vector3()).dot(arah) > .9) dilihat += dt;
+        umur += dt;
+        if (dilihat > .8 || umur > 7 || jarak(sosok.position, cam.position) < 6) { sosok.visible = false; padamSampai = waktu + .35; }
+        return;
+    }
+    if ((tungguSosok -= dt) > 0 || !hantu[0].userData.badan) return;
+    if (!sosok) { sosok = hantu[0].userData.badan.clone(); sosok.visible = false; scene.add(sosok); }
+    const maju = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    for (let d = 15; d >= 8; d--) {
+        const p = V(cam.position.x + maju.x * d, cam.position.z + maju.z * d);
+        if (tembok(p.x, p.z) || !terlihat(cam.position, p)) continue;
+        sosok.position.copy(p); sosok.rotation.set(0, Math.atan2(-maju.x, -maju.z), 0); sosok.visible = true;
+        dilihat = umur = 0; tungguSosok = 30 + Math.random() * 30; break;
+    }
+}
+
 // ! menu & multiplayer
 // minta gerakan mentah (tanpa akselerasi Windows); kalau tidak didukung, kunci biasa
 const kunciMouse = () => {
@@ -450,10 +487,11 @@ const aku = Math.random() * 3 | 0;
 const karakter = ['p2', 'p4', 'p5'].map(id => {
     const g = new THREE.Group(); g.visible = false;
     loader.load(`./models/pemain/${id}/scene.gltf`, ({ scene: m, animations }) => {
-        const b = new THREE.Box3().setFromObject(m), s = 1.7 / (b.max.y - b.min.y), c = b.getCenter(new THREE.Vector3());
+        const b = ukur(m), s = 1.65 / (b.max.y - b.min.y), c = b.getCenter(new THREE.Vector3());
         m.scale.multiplyScalar(s); m.position.multiplyScalar(s).sub(V(c.x * s, c.z * s, b.min.y * s)); g.add(m);
         m.traverse(o => { if (o.isMesh) { ps1(o.material); o.frustumCulled = false; if (o.material.map) o.material.map.magFilter = THREE.NearestFilter; } });
         g.userData.pose = rangka(m); g.userData.fase = 0;
+        const cahaya = new THREE.PointLight(0xfff2cc, 1.5, 4); cahaya.position.set(0, 1.4, .6); g.add(cahaya);
     }, undefined, e => {
         console.error(e); gagalModel = `Model ${id} gagal dimuat. Cek folder models/pemain.`;
         const pengganti = new THREE.Mesh(new THREE.CapsuleGeometry(.3, 1.1), new THREE.MeshLambertMaterial({ color: 0x3377aa }));
@@ -536,12 +574,14 @@ renderer.setAnimationLoop(() => {
     hantu.forEach(h => { if (h.visible) ancam = Math.min(ancam, jarak(h.position, cam.position)); });
     const takut = Math.max(0, 1 - ancam / 8);
     if (main && !st.menang && takut && (detak -= dt) < 0) { nada(55, .18, .4); detak = 1.1 - takut * .7; }
-    senter.intensity = Math.random() < takut * .25 ? 3 : 40;
-    cv.style.filter = scare > 0 || Math.random() < takut * .12 ? 'contrast(2) hue-rotate(90deg)' : `saturate(${1 - takut * .8})`;
+    senter.intensity = waktu < padamSampai ? 0 : Math.random() < takut * .25 ? 3 : 40;
+    redup.intensity = waktu < padamSampai ? .04 : .4;
+    musik.volume = Math.max(0, 1 - takut * 1.6); // hening saat ia dekat
+    if (main && !st.menang) teror(dt);
+    cv.style.filter = `saturate(${1 - takut * .8}) brightness(${1 - takut * .2})`;
     if (main && ++frame % 4 === 0) gambarTV(st.t);
     aturSuara();
-    if (main && st.t > 30 && (berikut -= dt) < 0) { berikut = 35 + Math.random() * 40; kaget(hantu[Math.random() * 4 | 0], .35); }
-    if (main && hantu.some((h, i) => h.visible && otak[i].kejar && jarak(h.position, cam.position) < 12)) jeritan?.(.6);
+        if (main && hantu.some((h, i) => h.visible && otak[i].kejar && jarak(h.position, cam.position) < 12)) jeritan?.(.6);
     neon.color.setHex(Math.random() < .03 + takut * .3 ? 0x151408 : 0x8a8550);
     const dekatBenda = posKaset.some((q, i) => !st.ambil[i] && jarak(q, cam.position) < 2) || (!st.kunci && jarak(panel, cam.position) < 2.5);
     $('cross').style.color = dekatBenda ? '#ffd23f' : '#fff9';
@@ -554,7 +594,10 @@ renderer.setAnimationLoop(() => {
         // kalau karakternya sama dengan milikku, tetap pakai objek yang sama di scene utama
         if (t.parent !== scene) scene.add(t);
         const gerak = Math.hypot(teman.x - t.position.x, teman.z - t.position.z) > .02;
-        t.visible = true; t.position.set(teman.x, gerak ? Math.abs(Math.sin(waktu * 9)) * .06 : 0, teman.z);
+        if (!t.visible || Math.hypot(teman.x - t.position.x, teman.z - t.position.z) > 4) t.position.set(teman.x, 0, teman.z);
+        t.visible = true;
+        const halus = 1 - Math.exp(-15 * dt);
+        t.position.set(t.position.x + (teman.x - t.position.x) * halus, 0, t.position.z + (teman.z - t.position.z) * halus);
         t.rotation.y = teman.r + Math.PI;
         if (teman.a && teman.a.n !== aksiTeman) { aksiTeman = teman.a.n; mulaiAksi = waktu; }
         const p = (waktu - mulaiAksi) / 1.1;
