@@ -460,3 +460,17 @@ function fitScene() {
 }
 cam.position.setLength(radius);
 new ResizeObserver(fitScene).observe(container);
+
+// ! portal: klik/tap black hole untuk masuk game
+const portal = new THREE.Sphere(new THREE.Vector3(-50, 10, -48), 9); // samakan dengan posisi hole di space.js
+let tekan;
+const kenaPortal = e => {
+    const r = renderer.domElement.getBoundingClientRect();
+    raycaster.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }, cam);
+    return raycaster.ray.intersectsSphere(portal);
+};
+renderer.domElement.addEventListener('pointerdown', e => tekan = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+    if (tekan && Math.hypot(e.clientX - tekan[0], e.clientY - tekan[1]) < 8 && kenaPortal(e)) location.href = './game.html';
+});
+renderer.domElement.addEventListener('pointermove', e => renderer.domElement.style.cursor = kenaPortal(e) ? 'pointer' : '');

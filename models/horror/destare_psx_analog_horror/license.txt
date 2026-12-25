@@ -1,0 +1,11 @@
+Model Information:
+* title:	Destare PSX Analog Horror
+* source:	https://sketchfab.com/3d-models/destare-psx-analog-horror-73d524a404de4059b321b282ed8f4491
+* author:	Stare (https://sketchfab.com/falterize)
+
+Model License:
+* license type:	CC-BY-ND-4.0 (http://creativecommons.org/licenses/by-nd/4.0/)
+* requirements:	Author must be credited. Modified versions can not be distributed. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Destare PSX Analog Horror" (https://sketchfab.com/3d-models/destare-psx-analog-horror-73d524a404de4059b321b282ed8f4491) by Stare (https://sketchfab.com/falterize) licensed under CC-BY-ND-4.0 (http://creativecommons.org/licenses/by-nd/4.0/)
