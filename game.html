@@ -34,13 +34,17 @@ body{position:fixed;inset:0;font-size:clamp(15px,4.2vmin,22px)}
 #putar{display:none}
 @media(pointer:coarse){body.main :is(#stik,#lari,#use){display:block}.jam{left:auto!important;right:110px;bottom:12px!important}.tenaga{bottom:12px!important}.tugas{font-size:.85em;max-width:70vw!important}}
 @media(pointer:coarse) and (orientation:portrait){body.main #putar{display:block;position:fixed;top:32%;left:0;right:0;text-align:center;pointer-events:none;opacity:.7}.jam{display:none}}
+#jongkok{display:none;position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(206px + env(safe-area-inset-bottom));width:74px;height:74px;border:2px solid #fff5;border-radius:50%;touch-action:none}#jongkok.aktif{background:#e8e4cf;color:#000}
+@media(pointer:coarse){body.main #jongkok{display:block}}
+#atur,#geserSensi{position:fixed;right:20px;z-index:3}#atur{top:52px}#geserSensi{top:96px;background:#000c;padding:8px}#sensi{touch-action:pan-x}body.kunci :is(#atur,#geserSensi,#jongkok){display:none}
 </style></head><body>
 <div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
-<button id="use">Ambil</button>
+<button id="use">Ambil</button><button id="jongkok">Jongkok</button>
+<button id="atur">Sensi</button><div id="geserSensi" hidden><input id="sensi" type="range" min="0.3" max="3" step="0.1" aria-label="Sensitivitas layar"></div>
 <div id="pad" hidden><div id="typed">___</div><div id="keys"></div><button id="close">Tutup</button></div>
 <div id="menu"><h1>SIARAN 03:00</h1>
-<p>Cari 3 kaset, susun kodenya, buka pintu.<br>WASD jalan, mouse melihat, klik atau E mengambil, Esc melepas mouse, Shift untuk lari (di HP, dorong jauh). Di HP: geser kiri untuk jalan, kanan untuk melihat.</p>
-<p>Gunakan headphone. Game ini berisi jumpscare dan layar berkedip.</p><button id="solo">Main sendiri</button><button id="host">Buat room (2 pemain)</button>
+<p>Cari 3 kaset, susun kodenya, buka pintu.<br>WASD jalan, mouse melihat, klik atau E mengambil, Esc melepas mouse, Shift untuk lari, tahan C untuk jongkok (di HP, dorong jauh). Di HP: geser kiri untuk jalan, kanan untuk melihat.</p>
+<p>Gunakan headphone. Game ini berisi jumpscare dan layar berkedip.</p><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4 pemain)</button>
 <div><input id="code" placeholder="kode room" size="10" maxlength="4"> <button id="join">Gabung</button></div>
 <button id="reset">Hapus checkpoint</button><div id="msg"></div>
 <small>Model: "PSX Horror Entity" oleh puck_psx, "PSX Horror Creature" oleh RunBun Studios, "Smily horror monster" oleh Bento (CC BY 4.0); "Destare PSX Analog Horror" oleh Stare (CC BY-ND 4.0). Pemain: "Wiz - Konosuba" oleh Glayer3d (CC BY-NC 4.0), "Character_Male_GreenJacket" oleh Wardster, "Asian Girl PS1/PS2 Character" oleh McPato (CC BY 4.0). Sumber: Sketchfab.</small></div>
