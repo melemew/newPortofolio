@@ -255,7 +255,7 @@ for (let n = 1; n <= 9; n++) {
     };
 }
 $('close').onclick = () => { $('pad').hidden = true; kunciMouse(); };
-$('use').onclick = pakai;
+$('use').onpointerdown = () => main && pakai();
 
 const panggung = new THREE.Scene(), kamKaget = new THREE.PerspectiveCamera(62, 1, .05, 30);
 const sorot = new THREE.PointLight(0xffe8d0, 6, 8), merah = new THREE.PointLight(0xff1010, 9, 8);
@@ -292,11 +292,11 @@ const keys = {}, jari = {};
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE' && main) pakai(); });
 addEventListener('keyup', e => keys[e.code] = false);
 const cv = renderer.domElement;
-cv.onpointerdown = e => { if (e.pointerType === 'mouse') { if (main) document.pointerLockElement === cv ? pakai() : kunciMouse(); return; } cv.setPointerCapture(e.pointerId); jari[e.pointerId] = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, jalan: e.pointerType === 'touch' && e.clientX < innerWidth / 2 }; };
+cv.onpointerdown = e => { if (e.pointerType === 'mouse') { if (main) document.pointerLockElement === cv ? pakai() : kunciMouse(); return; } cv.setPointerCapture(e.pointerId); jari[e.pointerId] = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, jalan: false }; };
 cv.onpointermove = e => {
     const j = jari[e.pointerId]; if (!j) return;
     if (!j.jalan) {
-        cam.rotation.y -= (e.clientX - j.lx) * .005;
+        cam.rotation.y -= (e.clientX - j.lx) * .007;
         cam.rotation.x = THREE.MathUtils.clamp(cam.rotation.x - (e.clientY - j.ly) * .004, -1, 1);
     }
     j.lx = e.clientX; j.ly = e.clientY;
@@ -444,6 +444,41 @@ $('join').onclick = () => {
     peer.on('open', () => sambung(peer.connect('siaran0300-' + $('code').value.trim().toLowerCase())));
 };
 
+// ! karakter pemain, diacak tiap game
+const aku = Math.random() * 3 | 0;
+const karakter = ['p2', 'p4', 'p5'].map(id => {
+    const g = new THREE.Group(); g.visible = false;
+    loader.load(`./models/pemain/${id}/scene.gltf`, ({ scene: m, animations }) => {
+        const b = new THREE.Box3().setFromObject(m), s = 1.7 / (b.max.y - b.min.y), c = b.getCenter(new THREE.Vector3());
+        m.scale.multiplyScalar(s); m.position.multiplyScalar(s).sub(V(c.x * s, c.z * s, b.min.y * s)); g.add(m);
+        m.traverse(o => { if (o.isMesh) { ps1(o.material); o.frustumCulled = false; if (o.material.map) o.material.map.magFilter = THREE.NearestFilter; } });
+        if (animations.length) { g.userData.mx = new THREE.AnimationMixer(m); g.userData.mx.clipAction(animations[0]).play(); }
+    });
+    return g;
+});
+const etalase = new THREE.Scene(), kamEtalase = new THREE.PerspectiveCamera(40, 1, .1, 20);
+etalase.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6), karakter[aku]);
+
+// ! HP: joystick, tombol lari, layar penuh
+const gerakStik = { x: 0, y: 0 }; let lariSentuh = false;
+const stik = $('stik'), knop = stik.firstElementChild;
+function geser(e) {
+    const r = stik.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R;
+    const n = Math.max(1, Math.hypot(x, y)); gerakStik.x = x /= n; gerakStik.y = y /= n;
+    knop.style.transform = `translate(${x * R * .6}px, ${y * R * .6}px)`;
+}
+stik.onpointerdown = e => { stik.setPointerCapture(e.pointerId); geser(e); };
+stik.onpointermove = e => stik.hasPointerCapture(e.pointerId) && geser(e);
+stik.onpointerup = stik.onpointercancel = () => { gerakStik.x = gerakStik.y = 0; knop.style.transform = ''; };
+$('lari').onpointerdown = () => $('lari').classList.toggle('aktif', lariSentuh = !lariSentuh);
+$('penuh').onclick = async () => {
+    const d = document.documentElement, minta = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    if (!minta) return alert('Browser ini belum mendukung layar penuh. Di iPhone: tombol Bagikan > Tambah ke Layar Utama, lalu buka dari ikonnya.');
+    try { await minta.call(d); await screen.orientation?.lock?.('landscape'); } catch {}
+};
+
 // ! loop
 const clock = new THREE.Clock();
 let mati = 0, sedangLari = false, stamina = 4, kirim = 0, platT = [-99, -99];
@@ -453,8 +488,8 @@ renderer.setAnimationLoop(() => {
     if (main && !st.menang) {
         // gerak
         let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), mz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
-        for (const j of Object.values(jari)) if (j.jalan) { mx = (j.lx - j.x) / 50; mz = (j.ly - j.y) / 50; }
-        const lari = (keys.ShiftLeft || Math.hypot(mx, mz) > 1.6) && stamina > 0 && (mx || mz);
+        if (gerakStik.x || gerakStik.y) { mx = gerakStik.x; mz = gerakStik.y; }
+        const lari = (keys.ShiftLeft || lariSentuh) && stamina > 0 && (mx || mz);
         stamina = THREE.MathUtils.clamp(stamina + (lari ? -dt : dt * .5), 0, 4);
         const v = V(mx, mz).clampLength(0, 1).multiplyScalar((lari ? 5.4 : 3.2) * dt).applyAxisAngle(V(0, 0, 1), cam.rotation.y);
         const p = cam.position;
@@ -488,7 +523,7 @@ renderer.setAnimationLoop(() => {
     }
         if (conn?.open && (kirim += dt) > .066) {
             kirim = 0;
-            const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, b: st.benih };
+            const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, b: st.benih, r: cam.rotation.y, k: aku };
             conn.send(peran === 'host' ? { p: me, st, h: hantu.map(h => [h.position.x, h.position.z, h.rotation.y, h.visible, otak[hantu.indexOf(h)].kejar]) } : { p: me });
         }
     let ancam = 99;
@@ -508,7 +543,15 @@ renderer.setAnimationLoop(() => {
     daun.position.y = THREE.MathUtils.damp(daun.position.y, st.buka ? 2.7 : 0, 3, dt);
     lampu.material.color.set(st.kunci ? 0x33ff66 : 0xff2222);
     lantai.forEach(l => l.material.emissive.set(st.kunci ? 0x223388 : 0));
-    if (teman) temanMesh.position.set(teman.x, .85, teman.z);
+    if (teman) {
+        const t = karakter[teman.k] || karakter[0];
+        // kalau karakternya sama dengan milikku, tetap pakai objek yang sama di scene utama
+        if (t.parent !== scene) scene.add(t);
+        const gerak = Math.hypot(teman.x - t.position.x, teman.z - t.position.z) > .02;
+        t.visible = true; t.position.set(teman.x, gerak ? Math.abs(Math.sin(waktu * 9)) * .06 : 0, teman.z);
+        t.rotation.y = teman.r + Math.PI;
+        if (gerak) t.userData.mx?.update(dt);
+    } else karakter.forEach(k => k.parent === scene && (k.visible = false));
     waktu += dt;
     hantu.forEach((h, i) => {
         const { badan, mx, tinggi } = h.userData; if (!badan) return;
@@ -529,5 +572,10 @@ renderer.setAnimationLoop(() => {
     const jam = `03:${String(st.t / 60 | 0).padStart(2, '0')}:${String(st.t % 60 | 0).padStart(2, '0')}`;
     $('hud').innerHTML = `<div class="tugas">${tugas}<br>Level ${st.level}/3, ${st.ambil.filter(Boolean).length}/3 kaset<br>${petunjuk}<br>${info}</div><div class="rec">● REC</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div><div class="warta">${st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : ''}</div>`;
     if (st.menang) document.exitPointerLock?.();
-    if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else renderer.render(scene, cam);
+    if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
+        const k = karakter[aku]; k.visible = true; k.rotation.y = Math.sin(waktu * .6) * .5;
+        kamEtalase.aspect = cam.aspect; kamEtalase.position.set(0, 1, 3.2);
+        kamEtalase.setViewOffset(1000 * cam.aspect, 1000, -250 * cam.aspect, 0, 1000 * cam.aspect, 1000);
+        renderer.render(etalase, kamEtalase);
+    } else renderer.render(scene, cam);
 });
