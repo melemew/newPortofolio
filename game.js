@@ -1,5 +1,6 @@
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { rangka } from './rig.js';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
 
 const $ = id => document.getElementById(id);
@@ -243,14 +244,14 @@ const kirimAksi = a => { a.b = st.benih; peran === 'guest' ? conn.send({ a }) : 
 
 function pakai() {
     const i = posKaset.findIndex((p, i) => !st.ambil[i] && jarak(p, cam.position) < 2);
-    if (i >= 0) { nada(880, .3, .15, 'square'); setTimeout(() => kaget(hantu[i], .45), 900); return kirimAksi({ kaset: i }); }
-    if (!st.kunci && jarak(panel, cam.position) < 2.5) { ketik = ''; $('typed').textContent = '___'; $('pad').hidden = false; document.exitPointerLock?.(); }
+    if (i >= 0) { aksiKu = { n: aksiKu.n + 1, j: 'ambil' }; nada(880, .3, .15, 'square'); setTimeout(() => kaget(hantu[i], .45), 900); return kirimAksi({ kaset: i }); }
+    if (!st.kunci && jarak(panel, cam.position) < 2.5) { aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; ketik = ''; $('typed').textContent = '___'; $('pad').hidden = false; document.exitPointerLock?.(); }
 }
 let ketik = '';
 for (let n = 1; n <= 9; n++) {
     const b = document.createElement('button'); b.textContent = n; $('keys').append(b);
     b.onclick = () => {
-        ketik += n; $('typed').textContent = ketik.padEnd(3, '_');
+        ketik += n; aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; $('typed').textContent = ketik.padEnd(3, '_');
         if (ketik.length === 3) { kirimAksi({ kode: ketik }); info = 'Kode dikirim…'; $('pad').hidden = true; kunciMouse(); }
     };
 }
@@ -452,10 +453,15 @@ const karakter = ['p2', 'p4', 'p5'].map(id => {
         const b = new THREE.Box3().setFromObject(m), s = 1.7 / (b.max.y - b.min.y), c = b.getCenter(new THREE.Vector3());
         m.scale.multiplyScalar(s); m.position.multiplyScalar(s).sub(V(c.x * s, c.z * s, b.min.y * s)); g.add(m);
         m.traverse(o => { if (o.isMesh) { ps1(o.material); o.frustumCulled = false; if (o.material.map) o.material.map.magFilter = THREE.NearestFilter; } });
-        if (animations.length) { g.userData.mx = new THREE.AnimationMixer(m); g.userData.mx.clipAction(animations[0]).play(); }
+        g.userData.pose = rangka(m); g.userData.fase = 0;
+    }, undefined, e => {
+        console.error(e); gagalModel = `Model ${id} gagal dimuat. Cek folder models/pemain.`;
+        const pengganti = new THREE.Mesh(new THREE.CapsuleGeometry(.3, 1.1), new THREE.MeshLambertMaterial({ color: 0x3377aa }));
+        pengganti.position.y = .85; g.add(pengganti);
     });
     return g;
 });
+let gagalModel = '', aksiKu = { n: 0, j: '' }, aksiTeman = 0, mulaiAksi = -9;
 const etalase = new THREE.Scene(), kamEtalase = new THREE.PerspectiveCamera(40, 1, .1, 20);
 etalase.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.6), karakter[aku]);
 
@@ -523,7 +529,7 @@ renderer.setAnimationLoop(() => {
     }
         if (conn?.open && (kirim += dt) > .066) {
             kirim = 0;
-            const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, b: st.benih, r: cam.rotation.y, k: aku };
+            const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu };
             conn.send(peran === 'host' ? { p: me, st, h: hantu.map(h => [h.position.x, h.position.z, h.rotation.y, h.visible, otak[hantu.indexOf(h)].kejar]) } : { p: me });
         }
     let ancam = 99;
@@ -550,7 +556,12 @@ renderer.setAnimationLoop(() => {
         const gerak = Math.hypot(teman.x - t.position.x, teman.z - t.position.z) > .02;
         t.visible = true; t.position.set(teman.x, gerak ? Math.abs(Math.sin(waktu * 9)) * .06 : 0, teman.z);
         t.rotation.y = teman.r + Math.PI;
-        if (gerak) t.userData.mx?.update(dt);
+        if (teman.a && teman.a.n !== aksiTeman) { aksiTeman = teman.a.n; mulaiAksi = waktu; }
+        const p = (waktu - mulaiAksi) / 1.1;
+        t.userData.jalanSampai = gerak ? waktu + .15 : t.userData.jalanSampai; // jeda antar paket jaringan
+        const jalan = waktu < t.userData.jalanSampai;
+        if (jalan) t.userData.fase += dt * 8;
+        t.userData.pose?.(t.userData.fase, jalan ? (teman.k === 0 ? .5 : 1) : 0, p < 1 ? teman.a.j : null, p);
     } else karakter.forEach(k => k.parent === scene && (k.visible = false));
     waktu += dt;
     hantu.forEach((h, i) => {
@@ -570,10 +581,13 @@ renderer.setAnimationLoop(() => {
     }).filter(Boolean).join(' | ');
     const tugas = st.menang ? 'SIARAN BERAKHIR. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : 'Cari kaset, masukkan kode di panel hijau.';
     const jam = `03:${String(st.t / 60 | 0).padStart(2, '0')}:${String(st.t % 60 | 0).padStart(2, '0')}`;
-    $('hud').innerHTML = `<div class="tugas">${tugas}<br>Level ${st.level}/3, ${st.ambil.filter(Boolean).length}/3 kaset<br>${petunjuk}<br>${info}</div><div class="rec">● REC</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div><div class="warta">${st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : ''}</div>`;
+    $('hud').innerHTML = `<div class="tugas">${tugas}<br>Level ${st.level}/3, ${st.ambil.filter(Boolean).length}/3 kaset<br>${petunjuk}<br>${conn?.open && teman ? `Teman terhubung, ${Math.round(jarak(teman, cam.position))} m` : peran === 'solo' ? 'Main sendiri' : 'Teman belum terhubung'}<br>${gagalModel}<br>${info}</div><div class="rec">● REC</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div><div class="warta">${st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : ''}</div>`;
     if (st.menang) document.exitPointerLock?.();
     if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
         const k = karakter[aku]; k.visible = true; k.rotation.y = Math.sin(waktu * .6) * .5;
+        const d = waktu % 9, j = d < 3 ? (aku === 0 ? .5 : 1) : 0; // contoh: jalan, ambil, pakai
+        k.userData.pose?.(waktu * 7, j, d < 3 ? null : d < 6 ? 'ambil' : 'pakai', (d % 3) / 3);
+        k.rotation.y = .9 + Math.sin(waktu * .4) * .4;
         kamEtalase.aspect = cam.aspect; kamEtalase.position.set(0, 1, 3.2);
         kamEtalase.setViewOffset(1000 * cam.aspect, 1000, -250 * cam.aspect, 0, 1000 * cam.aspect, 1000);
         renderer.render(etalase, kamEtalase);
