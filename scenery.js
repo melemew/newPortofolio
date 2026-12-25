@@ -9,7 +9,6 @@ export function createScenery(scene) {
         // file, jumlah, ukuran min, ukuran max
         ['galaxy', 3, 22, 40],
         ['spiral', 3, 18, 32],
-        ['nebula', 2, 90, 130],
     ];
     const total = daftar.reduce((n, d) => n + d[1], 0);
     // tiap objek dapat "jatah arah" sendiri supaya acak tapi tidak menumpuk
@@ -20,16 +19,12 @@ export function createScenery(scene) {
             const obj = load(`./models/opt/${nama}.glb`, acak(min, max), gltf => {
                 gltf.scene.traverse(c => {
                     if (!c.material) return;
-                    if (c.isPoints) {
-                        c.material.size = 0.7;
-                    } else {
-                        // galaksi memancarkan cahaya sendiri, tidak ikut lampu matahari
-                        const map = c.material.emissiveMap || c.material.map;
-                        c.material = new THREE.MeshBasicMaterial({
-                            map, transparent: true, depthWrite: false,
-                            side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-                        });
-                    }
+                    // galaksi memancarkan cahaya sendiri, tidak ikut lampu matahari
+                    const map = c.material.emissiveMap || c.material.map;
+                    c.material = new THREE.MeshBasicMaterial({
+                        map, transparent: true, depthWrite: false,
+                        side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+                    });
                 });
                 if (gltf.animations.length) {
                     const mixer = new THREE.AnimationMixer(gltf.scene);
