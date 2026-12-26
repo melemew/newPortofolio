@@ -136,6 +136,17 @@ const lantai = plat.map(p => {
     return m;
 });
 
+// ! TV tabung + pemutar kaset: tempat memasang 3 kaset
+const posTV = V(), tvSet = new THREE.Group(); scene.add(tvSet);
+const kanvasTV = document.createElement('canvas'); kanvasTV.width = 128; kanvasTV.height = 96;
+const gtv = kanvasTV.getContext('2d'), teksturTV = new THREE.CanvasTexture(kanvasTV);
+teksturTV.magFilter = THREE.NearestFilter;
+benda(tvSet, kotak(1.1, .7, .6), bahan(0x3a2a1a), 0, .35, 0);      // meja
+benda(tvSet, kotak(.8, .14, .42), bahan(0x17171a), 0, .77, 0);     // pemutar kaset
+benda(tvSet, kotak(1.1, .84, .55), bahan(0x2a2823), 0, 1.26, 0);   // badan TV
+benda(tvSet, new THREE.PlaneGeometry(.96, .72), new THREE.MeshBasicMaterial({ map: teksturTV }), 0, 1.26, .281);
+const lampuTV = new THREE.PointLight(0x9fc4ff, 1.4, 4); lampuTV.position.set(0, 1.3, .8); tvSet.add(lampuTV);
+
 const rumah = [0, 1, 2, 3].map(() => V());
 function bangun() {
     benih = dibangun = st.benih;
@@ -164,6 +175,13 @@ function bangun() {
         dipakai.add(x + ',' + z); return sel(x, z);
     };
     posKaset.forEach((p, i) => { p.copy(acakSel()); kaset[i].position.set(p.x, .9, p.z); meja[i].position.set(p.x, 0, p.z); });
+    posTV.copy(acakSel());
+    // layar menghadap lorong yang terbuka, punggung TV merapat ke dinding kalau ada
+    const arahTV = [[0, 1, 0], [1, 0, Math.PI / 2], [0, -1, Math.PI], [-1, 0, -Math.PI / 2]];
+    const [ax, az, putar] = arahTV.find(([x, z]) => !tembok(posTV.x + x * S, posTV.z + z * S));
+    const mundur = tembok(posTV.x - ax * S, posTV.z - az * S) ? 1 : 0;
+    tvSet.position.set(posTV.x - ax * mundur, 0, posTV.z - az * mundur); tvSet.rotation.y = putar;
+    posTV.set(tvSet.position.x, 0, tvSet.position.z);
     rumah.forEach((p, i) => { p.copy(acakSel()); hantu[i].position.copy(p); hantu[i].visible = false; otak[i] = { ingat: 0, hitung: 0 }; });
     keTitikAwal(); cam.rotation.set(0, tembok(awal.x + S, awal.z) ? Math.PI : -Math.PI / 2, 0);
     platT = [-99, -99]; $('pad').hidden = true; if (sosok) sosok.visible = false;
@@ -236,7 +254,7 @@ let gugur = false, tonton = 0, cobaKu = -1;
 let mayat = { x: 0, z: 0 }, ditontonId = null; // tempat gugur, dan pemain yang sedang ditonton
 let st = { kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, level: 1, benih: 1 + Math.random() * 1e9 | 0 };
 const KUNCI_CP = 'siaran-cp';
-const simpan = () => { try { const { level, benih, kode, ambil, kunci, cp, nyawa } = st; localStorage.setItem(KUNCI_CP, JSON.stringify({ level, benih, kode, ambil, kunci, cp, nyawa })); } catch {} };
+const simpan = () => { try { const { level, benih, kode, ambil, kunci, pasang, cp, nyawa } = st; localStorage.setItem(KUNCI_CP, JSON.stringify({ level, benih, kode, ambil, kunci, pasang, cp, nyawa })); } catch {} };
 const hapusCp = () => { try { localStorage.removeItem(KUNCI_CP); localStorage.removeItem('siaran-level'); } catch {} };
 function muatCp() {
     let d, lama = 1; // dibaca dulu, karena ulang() menimpa simpanan
@@ -253,7 +271,7 @@ function semuaGugur() {
     simpan();
 }
 function ulang(level, sebab) {
-    Object.assign(st, { level, sebab, benih: 1 + Math.random() * 1e9 | 0, kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, cp: null, coba: 0, nyawa: 2 });
+    Object.assign(st, { level, sebab, benih: 1 + Math.random() * 1e9 | 0, kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, cp: null, coba: 0, nyawa: 2, pasang: false });
     simpan();
 }
 let peran = 'solo', conn, main = false, nomor = 0, info = '';
@@ -287,10 +305,37 @@ const keTitikAwal = () => cam.position.set(awal.x + titik[nomor][0], 1.6, awal.z
 const pos = V(awal.x, awal.z, 1.6); cam.position.copy(pos);
 const jarak = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// tiap rekaman punya jam berbeda; kodenya adalah angka yang diurutkan dari jam paling awal
+function rekaman() {
+    const acakan = [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]][st.benih % 5]; // tidak pernah urut A-B-C
+    return acakan.map((urut, i) => ({ huruf: 'ABC'[i], urut, jam: `03:${['07', '23', '41'][urut]}`, angka: st.kode[i] }));
+}
+const jawaban = () => rekaman().sort((a, b) => a.urut - b.urut).map(r => r.angka).join('');
+let gambarTerakhir = '';
+function gambarLayarKaset(frameKe) {
+    const kunciGambar = st.pasang ? 'isi' + st.benih : 'kosong' + (frameKe >> 3);
+    if (kunciGambar === gambarTerakhir) return;
+    gambarTerakhir = kunciGambar;
+    gtv.fillStyle = '#06101c'; gtv.fillRect(0, 0, 128, 96);
+    gtv.textAlign = 'center'; gtv.fillStyle = '#e8f0ff';
+    if (st.pasang) {
+        gtv.font = 'bold 15px monospace';
+        rekaman().forEach((r, i) => gtv.fillText(`${r.huruf}  ${r.jam}  ${r.angka}`, 64, 22 + i * 22));
+        gtv.font = '9px monospace'; gtv.fillStyle = '#ffc83d'; gtv.fillText('PUTAR SESUAI WAKTU', 64, 88);
+    } else {
+        for (let i = 0; i < 220; i++) { gtv.fillStyle = `rgba(200,210,230,${Math.random() * .35})`; gtv.fillRect(Math.random() * 128, Math.random() * 96, 3, 1); }
+        gtv.fillStyle = '#e8f0ff'; gtv.font = 'bold 13px monospace';
+        gtv.fillText(`KASET ${st.ambil.filter(Boolean).length}/3`, 64, 52);
+        gambarTerakhir = kunciGambar;
+    }
+    teksturTV.needsUpdate = true;
+}
+
 function aksi(a) { // hanya host/solo
     if (a.b !== st.benih) return; // pesan dari level lama
     if (a.kaset >= 0 && !st.ambil[a.kaset]) { st.ambil[a.kaset] = true; st.cp = { x: posKaset[a.kaset].x, z: posKaset[a.kaset].z }; simpan(); }
-    if (!st.kunci && a.kode === st.kode.join('')) { st.kunci = true; st.cp = { x: keluar.x, z: keluar.z }; simpan(); }
+    if (a.pasang && !st.pasang && st.ambil.every(Boolean)) { st.pasang = true; st.cp = { x: posTV.x, z: posTV.z }; simpan(); }
+    if (st.pasang && !st.kunci && a.kode === jawaban()) { st.kunci = true; st.cp = { x: keluar.x, z: keluar.z }; simpan(); }
 }
 const kirimAksi = a => { a.b = st.benih; peran === 'guest' ? conn?.open && conn.send({ a }) : aksi(a); };
 
@@ -298,7 +343,18 @@ function pakai() {
     if (gugur) return void tonton++; // penonton: klik / E untuk ganti pemain
     const i = posKaset.findIndex((p, i) => !st.ambil[i] && jarak(p, cam.position) < 2);
     if (i >= 0) { aksiKu = { n: aksiKu.n + 1, j: 'ambil' }; nada(880, .3, .15, 'square'); setTimeout(() => kaget(hantu[i], .45), 900); return kirimAksi({ kaset: i }); }
-    if (!st.kunci && jarak(panel, cam.position) < 2.5) { aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; ketik = ''; $('typed').textContent = '___'; $('pad').hidden = false; document.exitPointerLock?.(); }
+    if (jarak(posTV, cam.position) < 2.2) {
+        if (st.pasang) { // tampilan dekat supaya angka terbaca di layar HP
+            document.exitPointerLock?.();
+            $('teksDialog').textContent = rekaman().map(r => `Rekaman ${r.huruf}   ${r.jam}   angka ${r.angka}`).join('\n') + '\n\nPutar sesuai waktu.';
+            return void ($('dialog').hidden = false);
+        }
+        if (!st.ambil.every(Boolean)) return notif('Butuh 3 kaset untuk memutar rekaman.');
+        aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; nada(220, .4, .2, 'square');
+        return kirimAksi({ pasang: true });
+    }
+    if (!st.kunci && jarak(panel, cam.position) < 2.5) {
+        if (!st.pasang) return notif('Panel belum aktif. Putar dulu ketiga rekaman di TV.'); aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; ketik = ''; $('typed').textContent = '___'; $('pad').hidden = false; document.exitPointerLock?.(); }
 }
 let ketik = '';
 for (let n = 1; n <= 9; n++) {
@@ -713,7 +769,7 @@ function terima(c) {
 
 // ! sambungan: notifikasi, sambung ulang, dan pindah host
 let kodeRoom = '', menyambung = false, hostTerakhir = 0, giliran = 1, waktuNotif;
-const idRoom = () => 'siaran0301-' + kodeRoom;
+const idRoom = () => 'siaran0302-' + kodeRoom;
 const ingatRoom = () => { try { localStorage.setItem('siaran-room', kodeRoom); } catch {} };
 try { $('code').value = localStorage.getItem('siaran-room') || ''; } catch {}
 function notif(teks) {
@@ -1018,12 +1074,13 @@ renderer.setAnimationLoop(() => {
     if (main && ++frame % 4 === 0) gambarTV(st.t);
     aturSuara();
     aturObrolan();
+    gambarLayarKaset(frame);
     bunyiLangkah();
     document.body.classList.toggle('multi', peran !== 'solo');
     if ((!main || peran === 'solo') && !$('formChat').hidden) tutupChat();
         if (main && hantu.some((h, i) => h.visible && otak[i].kejar && jarak(h.position, cam.position) < 12)) jeritan?.(.6);
     neon.color.setHex(Math.random() < .03 + takut * .3 ? 0x151408 : 0x8a8550);
-    const dekatBenda = posKaset.some((q, i) => !st.ambil[i] && jarak(q, cam.position) < 2) || (!st.kunci && jarak(panel, cam.position) < 2.5);
+    const dekatBenda = posKaset.some((q, i) => !st.ambil[i] && jarak(q, cam.position) < 2) || (!st.kunci && jarak(panel, cam.position) < 2.5) || jarak(posTV, cam.position) < 2.2;
     $('cross').style.color = dekatBenda ? '#ffd23f' : '#fff9';
     kaset.forEach((k, i) => { k.visible = !st.ambil[i]; k.rotation.y += dt; });
     daun.position.y = THREE.MathUtils.damp(daun.position.y, st.buka ? 2.7 : 0, 3, dt);
@@ -1074,10 +1131,10 @@ renderer.setAnimationLoop(() => {
     });
     // co-op: host melihat angka, guest melihat urutan
     const slot = st.ambil.map((ada, i) => {
-        const isi = !ada ? '--' : peran === 'guest' ? `ke-${i + 1}` : st.kode[i];
+        const isi = !ada ? '--' : st.pasang ? 'diputar' : 'ada';
         return `<span class="slot${ada ? ' ada' : ''}"><small>${'ABC'[i]}</small>${isi}</span>`;
     }).join('');
-    const tugas = gugur && !st.menang ? `Kamu tertangkap. Menonton ${ditonton || '…'}` : st.menang ? 'Siaran berakhir. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : 'Cari kaset, lalu masukkan kodenya di panel hijau.';
+    const tugas = gugur && !st.menang ? `Kamu tertangkap. Menonton ${ditonton || '…'}` : st.menang ? 'Siaran berakhir. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : st.pasang ? 'Susun kodenya, masukkan di panel hijau.' : st.ambil.every(Boolean) ? 'Cari TV, pasang ketiga kaset.' : 'Cari 3 kaset rekaman.';
     const jam = `03:${String(st.t / 60 | 0).padStart(2, '0')}:${String(st.t % 60 | 0).padStart(2, '0')}`;
     const baris = (nama, v) => `<span class="${v ? 'bicara' : ''}">${v ? '◀)) ' : ''}${nama}</span>`;
     const daftar = peran === 'solo' ? '' : baris(nick || 'Kamu', micAktif && waktu < bicaraSampai) + [...teman.values()].map((t, i) => baris(`${bersih(t.n) || `Teman ${i + 1}`}, ${t.m ? 'gugur' : `${Math.round(jarak(t, cam.position))} m`}`, t.v && (gugur || !t.m))).join('');

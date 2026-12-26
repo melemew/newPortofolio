@@ -72,7 +72,7 @@ details{max-width:34em}summary{cursor:pointer}dl{display:grid;grid-template-colu
 body.main.spek #ganti{display:block}body.main.spek :is(#stik,#lari,#use,#jongkok,#lompat,#cross){display:none!important}
 #notif{position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:4;background:#000d;border:1px solid #ffc83d;color:#ffc83d;padding:6px 14px;text-align:center;width:max-content;max-width:80vw;pointer-events:none}
 #dialog{position:fixed;inset:0;z-index:5;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
-#dialog button{border:1px solid #f4f0d8;padding:8px 28px}
+#teksDialog{white-space:pre-line}#dialog button{border:1px solid #f4f0d8;padding:8px 28px}
 #chat{display:none;position:fixed;right:190px;top:52px;z-index:3;background:#000a;border:1px solid #f4f0d844;padding:4px 10px}
 body.main.multi #chat{display:block}body.kunci #chat{display:none}
 #log{position:fixed;left:30%;right:30%;bottom:90px;z-index:1;pointer-events:none;text-align:center;overflow-wrap:anywhere}
@@ -85,7 +85,7 @@ body.main.multi #chat{display:block}body.kunci #chat{display:none}
 <button id="lompat">Lompat</button><button id="mic">Mic</button><button id="atur">Sensi</button><div id="geserSensi" hidden><input id="sensi" type="range" min="0.3" max="3" step="0.1" aria-label="Sensitivitas layar"></div>
 <div id="pad" hidden><div id="typed">___</div><div id="keys"></div><button id="close">Tutup</button></div>
 <div id="menu"><h1>SIARAN<br>03:00</h1>
-<p>Temukan 3 kaset, susun kodenya, buka pintunya. Jangan bersuara terlalu keras.</p>
+<p>Temukan 3 kaset, putar di TV, buka pintunya. Jangan bersuara terlalu keras.</p>
 <nav><input id="nick" placeholder="nickname kamu" maxlength="12" aria-label="Nickname" autocomplete="off"><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4)</button>
 <span class="gabung"><input id="code" placeholder="kode room" size="9" maxlength="4" aria-label="Kode room"><button id="join">Gabung</button></span>
 <button id="batal" hidden>Batalkan room</button>
@@ -93,4 +93,4 @@ body.main.multi #chat{display:block}body.kunci #chat{display:none}
 <details><summary>Cara main</summary><dl><dt>WASD, mouse</dt><dd>jalan dan melihat</dd><dt>Klik / E</dt><dd>ambil atau pakai</dd><dt>Shift, C, Spasi</dt><dd>lari, jongkok, lompat</dd><dt>Enter / T</dt><dd>chat (multiplayer)</dd><dt>V, Esc</dt><dd>mic, lepas mouse</dd><dt>Di HP</dt><dd>geser kiri untuk jalan, kanan untuk melihat</dd></dl></details>
 <p class="awas">Pakai headphone. Ada jumpscare dan layar berkedip.</p>
 <small>Model: "PSX Horror Entity" oleh puck_psx, "PSX Horror Creature" oleh RunBun Studios, "Smily horror monster" oleh Bento (CC BY 4.0); "Destare PSX Analog Horror" oleh Stare (CC BY-ND 4.0). Pemain: "Wiz - Konosuba" oleh Glayer3d (CC BY-NC 4.0), "Character_Male_GreenJacket" oleh Wardster, "Asian Girl PS1/PS2 Character" oleh McPato (CC BY 4.0). Sumber: Sketchfab.</small></div>
-<script type="module" src="game.js?v=5"></script></body></html>
+<script type="module" src="game.js?v=6"></script></body></html>
