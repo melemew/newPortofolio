@@ -27,7 +27,7 @@ export function rangka(m) {
     }
     const diam = Object.fromEntries(Object.entries(t).map(([k, o]) => [k, o.quaternion.clone()]));
     // fase: langkah kaki, jalan: 0..1, aksi: 'ambil' | 'pakai', p: 0..1 kemajuan aksi
-    return function pose(fase, jalan, aksi, p = 0, jongkok = false) {
+    function pose(fase, jalan, aksi, p = 0, jongkok = false, duduk = false) {
         for (const k in t) t[k].quaternion.copy(diam[k]);
         const s = Math.sin(fase) * jalan, c = Math.cos(fase) * jalan, a = aksi ? Math.sin(Math.min(p, 1) * Math.PI) : 0;
         const sudut = {
@@ -40,8 +40,11 @@ export function rangka(m) {
             sikuKa: aksi === 'pakai' ? -a * .3 + Math.sin(p * 30) * .15 * a : -jalan * .25,
         };
         if (jongkok) { sudut.pahaKi -= 1.2; sudut.pahaKa -= 1.2; sudut.betisKi += 1.8; sudut.betisKa += 1.8; sudut.punggung += .35; }
+        if (duduk) Object.assign(sudut, { pahaKi: -1.5, pahaKa: -1.5, betisKi: 1.5, betisKa: 1.5, lenganKi: -.45, lenganKa: -.45, sikuKi: -.6, sikuKa: -.6 });
         for (const k of Object.keys(POLA)) if (t[k]) putar(t[k], new THREE.Quaternion().setFromAxisAngle(X, sudut[k]));
-    };
+    }
+    pose.pinggul = t.pahaKi; // dipakai cutscene untuk mendudukkan karakter di sofa
+    return pose;
 }
 
 // kotak pembatas berdasarkan vertex setelah digerakkan tulang (Box3.setFromObject salah untuk model ini)

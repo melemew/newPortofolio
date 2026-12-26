@@ -1,6 +1,7 @@
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { rangka, ukur } from './rig.js';
+import { buatCutscene } from './cutscene.js';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
 
 const $ = id => document.getElementById(id);
@@ -340,6 +341,7 @@ function aksi(a) { // hanya host/solo
 const kirimAksi = a => { a.b = st.benih; peran === 'guest' ? conn?.open && conn.send({ a }) : aksi(a); };
 
 function pakai() {
+    if (cs.aktif) return;
     if (gugur) return void tonton++; // penonton: klik / E untuk ganti pemain
     const i = posKaset.findIndex((p, i) => !st.ambil[i] && jarak(p, cam.position) < 2);
     if (i >= 0) { aksiKu = { n: aksiKu.n + 1, j: 'ambil' }; nada(880, .3, .15, 'square'); setTimeout(() => kaget(hantu[i], .45), 900); return kirimAksi({ kaset: i }); }
@@ -718,7 +720,10 @@ function lompatan(x, y) {
     const n = Math.hypot(x, y), palsu = n > 300 || (n > 120 && n > lalu * 4);
     lalu = n; return palsu;
 }
-function mulai() { main = true; $('menu').hidden = true; document.body.classList.add('main'); kunciMouse(); }
+function mulai() {
+    // pembuka hanya untuk permainan baru, bukan lanjut dari checkpoint
+    if (st.level === 1 && !st.kunci && !st.pasang && !st.ambil.some(Boolean)) cs.putar('pembuka');
+    main = true; $('menu').hidden = true; document.body.classList.add('main'); kunciMouse(); }
 document.addEventListener('mousemove', e => {
     if (document.pointerLockElement !== cv) return;
     if (abaikan > 0) { abaikan--; return; }
@@ -1016,11 +1021,15 @@ $('penuh').onclick = async () => {
 // ! loop
 const clock = new THREE.Clock();
 let sedangLari = false, stamina = 4, kirim = 0, platT = [-99, -99];
+const cs = buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S, nada, status: () => st,
+    buatKarakter, // karakter tiap pemain yang tersambung, diri sendiri di urutan pertama
+    pemain: () => [aku, ...(peran === 'host' ? [...tamu.values()].map(c => teman.get(c.peer)?.k ?? karakterSlot(c.no))
+        : [...teman.values()].map(t => t.k))].slice(0, 4) });
 renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), .05);
     if (st.benih !== dibangun) { bangun(); cobaKu = -1; }
     if (st.coba !== cobaKu) { cobaKu = st.coba; bangkit(); }
-    if (main && !st.menang) {
+    if (main && !st.menang && !cs.aktif) {
         // gerak
         if (!gugur) {
         let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), mz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
@@ -1082,7 +1091,7 @@ renderer.setAnimationLoop(() => {
     redup.intensity = waktu < padamSampai ? .02 : .26;
     musik.volume = Math.max(0, 1 - takut * 1.6) * redam * VOLUME_GAME; // hening saat ia dekat
     suasana(dt, takut);
-    if (main && !st.menang) teror(dt);
+    if (main && !st.menang && !cs.aktif) teror(dt);
     cv.style.filter = `saturate(${1 - takut * .8}) brightness(${1 - takut * .2})`;
     if (main && ++frame % 4 === 0) gambarTV(st.t);
     aturSuara();
@@ -1154,7 +1163,8 @@ renderer.setAnimationLoop(() => {
     const warta = st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : '';
     $('hud').innerHTML = `<div class="tugas">${tugas}<span class="kaset">${slot}</span><small>Level ${st.level} dari 3. Kesempatan: ${st.nyawa ?? 2}. ${peran === 'solo' ? '' : `Room: ${kodeRoom}.`} ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
     if (st.menang) document.exitPointerLock?.();
-    if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
+    if (cs.render(main)) scare = 0;
+    else if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
         const k = pajangan; k.visible = true; k.rotation.y = Math.sin(waktu * .6) * .5;
         const d = waktu % 9, j = d < 3 ? (aku % 3 === 0 ? .5 : 1) : 0; // contoh: jalan, ambil, pakai
         k.userData.pose?.(waktu * 7, j, d < 3 ? null : d < 6 ? 'ambil' : 'pakai', (d % 3) / 3);
