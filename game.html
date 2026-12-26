@@ -70,8 +70,17 @@ details{max-width:34em}summary{cursor:pointer}dl{display:grid;grid-template-colu
 #nick{width:100%;box-sizing:border-box;margin-bottom:6px;padding-left:30px;user-select:text}
 #ganti{display:none;position:fixed;right:20px;bottom:40px;z-index:3;border:2px solid #fff5;padding:10px 16px}
 body.main.spek #ganti{display:block}body.main.spek :is(#stik,#lari,#use,#jongkok,#lompat,#cross){display:none!important}
+#notif{position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:4;background:#000d;border:1px solid #ffc83d;color:#ffc83d;padding:6px 14px;text-align:center;width:max-content;max-width:80vw;pointer-events:none}
+#dialog{position:fixed;inset:0;z-index:5;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+#dialog button{border:1px solid #f4f0d8;padding:8px 28px}
+#chat{display:none;position:fixed;right:190px;top:52px;z-index:3;background:#000a;border:1px solid #f4f0d844;padding:4px 10px}
+body.main.multi #chat{display:block}body.kunci #chat{display:none}
+#log{position:fixed;left:30%;right:30%;bottom:90px;z-index:1;pointer-events:none;text-align:center;overflow-wrap:anywhere}
+#log div{background:#000a;margin-top:2px;padding:1px 8px}
+#formChat{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:4;display:flex;gap:6px;width:min(420px,90vw);background:#000e;padding:6px}
+#pesanChat{flex:1;min-width:0;user-select:text}
 </style></head><body>
-<div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
+<div id="notif" role="status" hidden></div><div id="dialog" role="alertdialog" hidden><p id="teksDialog"></p><button id="tutupDialog">Oke</button></div><button id="chat">Chat</button><div id="log" aria-live="polite"></div><form id="formChat" hidden><input id="pesanChat" maxlength="80" placeholder="ketik pesan" aria-label="Pesan chat" autocomplete="off" enterkeyhint="send"><button>Kirim</button></form><div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
 <button id="ganti">Ganti pemain</button><button id="use">Ambil</button><button id="jongkok">Jongkok</button>
 <button id="lompat">Lompat</button><button id="mic">Mic</button><button id="atur">Sensi</button><div id="geserSensi" hidden><input id="sensi" type="range" min="0.3" max="3" step="0.1" aria-label="Sensitivitas layar"></div>
 <div id="pad" hidden><div id="typed">___</div><div id="keys"></div><button id="close">Tutup</button></div>
@@ -81,7 +90,7 @@ body.main.spek #ganti{display:block}body.main.spek :is(#stik,#lari,#use,#jongkok
 <span class="gabung"><input id="code" placeholder="kode room" size="9" maxlength="4" aria-label="Kode room"><button id="join">Gabung</button></span>
 <button id="batal" hidden>Batalkan room</button>
 <button id="reset">Hapus checkpoint</button></nav><div id="msg" role="status"></div>
-<details><summary>Cara main</summary><dl><dt>WASD, mouse</dt><dd>jalan dan melihat</dd><dt>Klik / E</dt><dd>ambil atau pakai</dd><dt>Shift, C, Spasi</dt><dd>lari, jongkok, lompat</dd><dt>V, Esc</dt><dd>mic, lepas mouse</dd><dt>Di HP</dt><dd>geser kiri untuk jalan, kanan untuk melihat</dd></dl></details>
+<details><summary>Cara main</summary><dl><dt>WASD, mouse</dt><dd>jalan dan melihat</dd><dt>Klik / E</dt><dd>ambil atau pakai</dd><dt>Shift, C, Spasi</dt><dd>lari, jongkok, lompat</dd><dt>Enter / T</dt><dd>chat (multiplayer)</dd><dt>V, Esc</dt><dd>mic, lepas mouse</dd><dt>Di HP</dt><dd>geser kiri untuk jalan, kanan untuk melihat</dd></dl></details>
 <p class="awas">Pakai headphone. Ada jumpscare dan layar berkedip.</p>
 <small>Model: "PSX Horror Entity" oleh puck_psx, "PSX Horror Creature" oleh RunBun Studios, "Smily horror monster" oleh Bento (CC BY 4.0); "Destare PSX Analog Horror" oleh Stare (CC BY-ND 4.0). Pemain: "Wiz - Konosuba" oleh Glayer3d (CC BY-NC 4.0), "Character_Male_GreenJacket" oleh Wardster, "Asian Girl PS1/PS2 Character" oleh McPato (CC BY 4.0). Sumber: Sketchfab.</small></div>
-<script type="module" src="game.js?v=2"></script></body></html>
+<script type="module" src="game.js?v=5"></script></body></html>
