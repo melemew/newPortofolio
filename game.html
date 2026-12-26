@@ -37,13 +37,16 @@ body{position:fixed;inset:0;font-size:clamp(15px,4.2vmin,22px)}
 #jongkok{display:none;position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(206px + env(safe-area-inset-bottom));width:74px;height:74px;border:2px solid #fff5;border-radius:50%;touch-action:none}#jongkok.aktif{background:#e8e4cf;color:#000}
 @media(pointer:coarse){body.main #jongkok{display:block}}
 #atur,#geserSensi{position:fixed;right:20px;z-index:3}#atur{top:52px}#geserSensi{top:96px;background:#000c;padding:8px}#sensi{touch-action:pan-x}body.kunci :is(#atur,#geserSensi,#jongkok){display:none}
+#lompat{display:none;position:fixed;right:calc(108px + env(safe-area-inset-right));bottom:calc(74px + env(safe-area-inset-bottom));width:74px;height:74px;border:2px solid #fff5;border-radius:50%;touch-action:none}
+@media(pointer:coarse){body.main #lompat{display:block}}
+#mic{display:none;position:fixed;right:100px;top:52px;z-index:3}body.main #mic{display:block}body.kunci :is(#mic,#lompat){display:none}
 </style></head><body>
 <div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
 <button id="use">Ambil</button><button id="jongkok">Jongkok</button>
-<button id="atur">Sensi</button><div id="geserSensi" hidden><input id="sensi" type="range" min="0.3" max="3" step="0.1" aria-label="Sensitivitas layar"></div>
+<button id="lompat">Lompat</button><button id="mic">Mic</button><button id="atur">Sensi</button><div id="geserSensi" hidden><input id="sensi" type="range" min="0.3" max="3" step="0.1" aria-label="Sensitivitas layar"></div>
 <div id="pad" hidden><div id="typed">___</div><div id="keys"></div><button id="close">Tutup</button></div>
 <div id="menu"><h1>SIARAN 03:00</h1>
-<p>Cari 3 kaset, susun kodenya, buka pintu.<br>WASD jalan, mouse melihat, klik atau E mengambil, Esc melepas mouse, Shift untuk lari, tahan C untuk jongkok (di HP, dorong jauh). Di HP: geser kiri untuk jalan, kanan untuk melihat.</p>
+<p>Cari 3 kaset, susun kodenya, buka pintu.<br>WASD jalan, mouse melihat, klik atau E mengambil, Esc melepas mouse, Shift untuk lari, tahan C untuk jongkok, Spasi lompat, V mic (di HP, dorong jauh). Di HP: geser kiri untuk jalan, kanan untuk melihat.</p>
 <p>Gunakan headphone. Game ini berisi jumpscare dan layar berkedip.</p><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4 pemain)</button>
 <div><input id="code" placeholder="kode room" size="10" maxlength="4"> <button id="join">Gabung</button></div>
 <button id="reset">Hapus checkpoint</button><div id="msg"></div>

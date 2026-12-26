@@ -380,7 +380,7 @@ function langkah(dari, ke) {
 }
 function pikir(h, i, pemain, dt) {
     const o = otak[i];
-    const q = pemain.find(p => { const d = jarak(p, h.position); return (d < (p.j ? 7 : 16) && terlihat(h.position, p)) || (p.l && d < 14); });
+    const q = pemain.find(p => { const d = jarak(p, h.position); return (d < (p.j ? 7 : 16) && terlihat(h.position, p)) || (p.l && d < 14) || d < (p.s || 0); });
     o.kejar = !!q;
     if (q) { o.tuju = V(q.x, q.z); o.ingat = 7; }
     o.ingat -= dt;
@@ -437,6 +437,68 @@ function teror(dt) {
     }
 }
 
+// ! lompat
+let tinggiMata = 1.6, udara = 0, vy = 0, bunyiJatuh = 0;
+function lompat() { if (main && !jongkok && udara === 0) vy = 3.6; }
+addEventListener('keydown', e => { if (e.code === 'Space' && main) { e.preventDefault(); document.activeElement?.blur(); if (!e.repeat) lompat(); } });
+$('lompat').onpointerdown = lompat;
+
+// ! voice chat jarak dekat. Semua pemain saling menelepon langsung.
+let peer, aliranKu, micAktif = true, meter, bisingSampai = 0, radiusBising = 0;
+const obrolan = new Map(); // id pemain -> { call, gain, pan, audio }
+const sampel = new Float32Array(512);
+async function siapMic() {
+    try {
+        aliranKu = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+        meter = ac.createAnalyser(); meter.fftSize = 512; ac.createMediaStreamSource(aliranKu).connect(meter);
+    } catch (e) {
+        console.error(e); info = 'Mic tidak aktif. Izinkan akses mic (perlu https atau localhost).';
+        aliranKu = ac.createMediaStreamDestination().stream; // aliran hening, tetap bisa mendengar teman
+        micAktif = false;
+    }
+    tombolMic();
+}
+function tombolMic() { $('mic').textContent = micAktif ? 'Mic nyala' : 'Mic mati'; aliranKu?.getAudioTracks().forEach(t => t.enabled = micAktif); }
+function gantiMic() { if (!meter) return; micAktif = !micAktif; tombolMic(); }
+$('mic').onclick = e => { gantiMic(); e.target.blur(); };
+addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && main) gantiMic(); });
+function pasang(id, call) {
+    const o = { call }; obrolan.set(id, o);
+    call.on('stream', aliran => {
+        if (o.gain) return;
+        o.audio = new Audio(); o.audio.srcObject = aliran; o.audio.muted = true; o.audio.play().catch(() => {}); // Chrome butuh ini agar aliran jalan
+        o.gain = ac.createGain(); o.gain.gain.value = 0; o.pan = ac.createStereoPanner();
+        ac.createMediaStreamSource(aliran).connect(o.gain).connect(o.pan).connect(ac.destination);
+    });
+    const lepas = () => obrolan.get(id) === o && putusSuara(id);
+    call.on('close', lepas); call.on('error', lepas);
+}
+function putusSuara(id) {
+    const o = obrolan.get(id); if (!o) return;
+    obrolan.delete(id); o.gain?.disconnect(); o.call.close();
+}
+const jawab = call => { call.answer(aliranKu); pasang(call.peer, call); };
+// makin jauh makin pelan, hilang di 18 m
+function aturObrolan() {
+    ac?.resume();
+    for (const [id, o] of obrolan) {
+        const t = teman.get(id); if (!t || !o.gain) continue;
+        const d = jarak(t, cam.position), r = cam.rotation.y;
+        o.gain.gain.value = Math.max(0, 1 - d / 18) ** 1.5 * 2;
+        o.pan.pan.value = THREE.MathUtils.clamp(((t.x - cam.position.x) * Math.cos(r) - (t.z - cam.position.z) * Math.sin(r)) / Math.max(d, 1), -1, 1);
+    }
+}
+// seberapa jauh suaramu terdengar hantu (meter)
+function bising() {
+    if (meter && micAktif) {
+        meter.getFloatTimeDomainData(sampel);
+        const keras = Math.sqrt(sampel.reduce((n, v) => n + v * v, 0) / sampel.length);
+        if (keras > .03) { radiusBising = Math.min(22, 7 + keras * 120); bisingSampai = waktu + .6; }
+    }
+    if (waktu < bunyiJatuh) return Math.max(9, waktu < bisingSampai ? radiusBising : 0);
+    return waktu < bisingSampai ? radiusBising : 0;
+}
+
 // ! menu & multiplayer
 // minta gerakan mentah (tanpa akselerasi Windows); kalau tidak didukung, kunci biasa
 const kunciMouse = () => {
@@ -464,9 +526,13 @@ function terapkan(d) {
     d.h.forEach((h, i) => { hantu[i].position.set(h[0], 0, h[1]); hantu[i].rotation.y = h[2]; hantu[i].visible = h[3]; otak[i].kejar = h[4]; });
     const ada = new Set(d.pemain.map(([id]) => id));
     for (const id of teman.keys()) if (!ada.has(id)) hapus(id);
-    for (const [id, p] of d.pemain) teman.set(id, p);
+    for (const [id, p] of d.pemain) {
+        teman.set(id, p);
+        // tamu menelepon host; antar tamu, id yang lebih kecil yang menelepon
+        if (!obrolan.has(id) && (id === 'host' || peer.id < id)) pasang(id, peer.call(id === 'host' ? conn.peer : id, aliranKu));
+    }
 }
-function hapus(id) { teman.delete(id); const m = wujud.get(id); if (m) scene.remove(m); wujud.delete(id); }
+function hapus(id) { putusSuara(id); teman.delete(id); const m = wujud.get(id); if (m) scene.remove(m); wujud.delete(id); }
 function sambung(c) { // sisi tamu
     conn = c;
     c.on('open', mulai);
@@ -489,17 +555,18 @@ function terima(c) {
 }
 const gagal = e => $('msg').textContent = `Gagal terhubung (${e.type}). Muat ulang lalu coba lagi.`;
 $('reset').onclick = () => { simpan(1); $('msg').textContent = 'Checkpoint dihapus.'; };
-$('solo').onclick = () => { ulang(tersimpan()); suara(); mulai(); };
-$('host').onclick = () => {
-    ulang(tersimpan()); suara(); peran = 'host';
+$('solo').onclick = () => { ulang(tersimpan()); suara(); mulai(); siapMic(); };
+const kunciMenu = () => ['solo', 'host', 'join'].forEach(n => $(n).disabled = true);
+$('host').onclick = async () => {
+    kunciMenu(); ulang(tersimpan()); suara(); peran = 'host'; await siapMic();
     const id = Math.random().toString(36).slice(2, 6);
-    const peer = new Peer('siaran0300-' + id); peer.on('error', gagal);
+    peer = new Peer('siaran0300-' + id); peer.on('error', gagal); peer.on('call', jawab);
     peer.on('open', () => $('msg').textContent = `Kode room: ${id}. Menunggu teman…`);
     peer.on('connection', terima);
 };
-$('join').onclick = () => {
-    suara(); peran = 'guest'; $('msg').textContent = 'Menghubungkan…';
-    const peer = new Peer(); peer.on('error', gagal);
+$('join').onclick = async () => {
+    kunciMenu(); suara(); peran = 'guest'; $('msg').textContent = 'Menghubungkan…'; await siapMic();
+    peer = new Peer(); peer.on('error', gagal); peer.on('call', jawab);
     peer.on('open', () => sambung(peer.connect('siaran0300-' + $('code').value.trim().toLowerCase())));
 };
 
@@ -574,8 +641,10 @@ renderer.setAnimationLoop(() => {
         if (muat(p.x + v.x, p.z)) p.x += v.x;
         if (muat(p.x, p.z + v.z)) p.z += v.z;
         sedangLari = !!lari;
-        p.y = THREE.MathUtils.damp(p.y, jongkok ? 1 : 1.6, 10, dt);
-        const pemain = [{ x: p.x, z: p.z, l: sedangLari, j: jongkok }, ...[...teman.values()].filter(t => t.b === st.benih)];
+        tinggiMata = THREE.MathUtils.damp(tinggiMata, jongkok ? 1 : 1.6, 10, dt);
+        if (vy || udara) { vy -= 11 * dt; udara = Math.max(0, udara + vy * dt); if (!udara) { vy = 0; bunyiJatuh = waktu + .5; } }
+        p.y = tinggiMata + udara;
+        const pemain = [{ x: p.x, z: p.z, l: sedangLari, j: jongkok, s: bising() }, ...[...teman.values()].filter(t => t.b === st.benih)];
         if (peran !== 'guest') { // simulasi host
             st.t += dt;
             const n = st.ambil.filter(Boolean).length;
@@ -601,7 +670,7 @@ renderer.setAnimationLoop(() => {
     }
     if ((conn?.open || tamu.size) && (kirim += dt) > .066) {
         kirim = 0;
-        const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, j: jongkok, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu };
+        const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, j: jongkok, s: bising(), h: udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu };
         if (peran === 'guest') conn.send({ p: me });
         else {
             const h = hantu.map((h, i) => [h.position.x, h.position.z, h.rotation.y, h.visible, otak[i].kejar]);
@@ -619,6 +688,7 @@ renderer.setAnimationLoop(() => {
     cv.style.filter = `saturate(${1 - takut * .8}) brightness(${1 - takut * .2})`;
     if (main && ++frame % 4 === 0) gambarTV(st.t);
     aturSuara();
+    aturObrolan();
         if (main && hantu.some((h, i) => h.visible && otak[i].kejar && jarak(h.position, cam.position) < 12)) jeritan?.(.6);
     neon.color.setHex(Math.random() < .03 + takut * .3 ? 0x151408 : 0x8a8550);
     const dekatBenda = posKaset.some((q, i) => !st.ambil[i] && jarak(q, cam.position) < 2) || (!st.kunci && jarak(panel, cam.position) < 2.5);
@@ -633,7 +703,7 @@ renderer.setAnimationLoop(() => {
         const u = t.userData, sisa = Math.hypot(data.x - t.position.x, data.z - t.position.z);
         const halus = sisa > 4 ? 1 : 1 - Math.exp(-15 * dt);
         t.visible = true;
-        t.position.set(t.position.x + (data.x - t.position.x) * halus, data.j ? -.35 : 0, t.position.z + (data.z - t.position.z) * halus);
+        t.position.set(t.position.x + (data.x - t.position.x) * halus, (data.j ? -.35 : 0) + (data.h || 0), t.position.z + (data.z - t.position.z) * halus);
         t.rotation.y = data.r + Math.PI;
         if (data.a && data.a.n !== (u.aksi || 0)) { u.aksi = data.a.n; u.mulai = waktu; }
         const p = (waktu - (u.mulai ?? -9)) / 1.1;
@@ -660,7 +730,7 @@ renderer.setAnimationLoop(() => {
     }).filter(Boolean).join(' | ');
     const tugas = st.menang ? 'SIARAN BERAKHIR. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : 'Cari kaset, masukkan kode di panel hijau.';
     const jam = `03:${String(st.t / 60 | 0).padStart(2, '0')}:${String(st.t % 60 | 0).padStart(2, '0')}`;
-    $('hud').innerHTML = `<div class="tugas">${tugas}<br>Level ${st.level}/3, ${st.ambil.filter(Boolean).length}/3 kaset<br>${petunjuk}<br>${peran === 'solo' ? 'Main sendiri' : `${teman.size + 1}/4 pemain`}<br>${gagalModel}<br>${info}</div><div class="rec">● REC</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div><div class="warta">${st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : ''}</div>`;
+    $('hud').innerHTML = `<div class="tugas">${tugas}<br>Level ${st.level}/3, ${st.ambil.filter(Boolean).length}/3 kaset<br>${petunjuk}<br>${peran === 'solo' ? 'Main sendiri' : `${teman.size + 1}/4 pemain`}<br>${bising() ? 'Suaramu terdengar!' : ''}<br>${gagalModel}<br>${info}</div><div class="rec">● REC</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div><div class="warta">${st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : ''}</div>`;
     if (st.menang) document.exitPointerLock?.();
     if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
         const k = pajangan; k.visible = true; k.rotation.y = Math.sin(waktu * .6) * .5;
