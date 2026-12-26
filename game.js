@@ -354,17 +354,30 @@ function pakai() {
         return kirimAksi({ pasang: true });
     }
     if (!st.kunci && jarak(panel, cam.position) < 2.5) {
+        if (!$('pad').hidden) return; // sudah terbuka, jangan hapus angka yang sedang diketik
         if (!st.pasang) return notif('Panel belum aktif. Putar dulu ketiga rekaman di TV.'); aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; ketik = ''; $('typed').textContent = '___'; $('pad').hidden = false; document.exitPointerLock?.(); }
 }
 let ketik = '';
+function tekanAngka(n) {
+    ketik += n; aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; $('typed').textContent = ketik.padEnd(3, '_');
+    if (ketik.length < 3) return;
+    kirimAksi({ kode: ketik }); info = ''; $('pad').hidden = true;
+    notif(ketik === jawaban() ? 'Kode benar. Panel terbuka.' : 'Kode salah. Coba lagi.');
+    kunciMouse();
+}
 for (let n = 1; n <= 9; n++) {
     const b = document.createElement('button'); b.textContent = n; $('keys').append(b);
-    b.onclick = () => {
-        ketik += n; aksiKu = { n: aksiKu.n + 1, j: 'pakai' }; $('typed').textContent = ketik.padEnd(3, '_');
-        if (ketik.length === 3) { kirimAksi({ kode: ketik }); info = 'Kode dikirim…'; $('pad').hidden = true; kunciMouse(); }
-    };
+    b.onclick = () => { b.blur(); tekanAngka(n); };
 }
-$('close').onclick = () => { $('pad').hidden = true; kunciMouse(); };
+const tutupPad = () => { $('pad').hidden = true; kunciMouse(); };
+$('close').onclick = tutupPad;
+// keypad juga bisa dipakai dari keyboard (baris angka atau numpad)
+addEventListener('keydown', e => {
+    if ($('pad').hidden || e.repeat) return;
+    if (/^[1-9]$/.test(e.key)) tekanAngka(e.key);
+    else if (e.key === 'Backspace') { ketik = ketik.slice(0, -1); $('typed').textContent = ketik.padEnd(3, '_'); }
+    else if (e.key === 'Escape') tutupPad();
+});
 $('use').onpointerdown = () => main && pakai();
 
 const panggung = new THREE.Scene(), kamKaget = new THREE.PerspectiveCamera(62, 1, .05, 30);
