@@ -68,9 +68,11 @@ details{max-width:34em}summary{cursor:pointer}dl{display:grid;grid-template-colu
 #lompat{bottom:calc(96px + env(safe-area-inset-bottom))}
 #hud .jam{left:calc(60% + 10px)!important;right:auto!important;bottom:2px!important;line-height:1;white-space:nowrap}
 #nick{width:100%;box-sizing:border-box;margin-bottom:6px;padding-left:30px;user-select:text}
+#ganti{display:none;position:fixed;right:20px;bottom:40px;z-index:3;border:2px solid #fff5;padding:10px 16px}
+body.main.spek #ganti{display:block}body.main.spek :is(#stik,#lari,#use,#jongkok,#lompat,#cross){display:none!important}
 </style></head><body>
 <div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
-<button id="use">Ambil</button><button id="jongkok">Jongkok</button>
+<button id="ganti">Ganti pemain</button><button id="use">Ambil</button><button id="jongkok">Jongkok</button>
 <button id="lompat">Lompat</button><button id="mic">Mic</button><button id="atur">Sensi</button><div id="geserSensi" hidden><input id="sensi" type="range" min="0.3" max="3" step="0.1" aria-label="Sensitivitas layar"></div>
 <div id="pad" hidden><div id="typed">___</div><div id="keys"></div><button id="close">Tutup</button></div>
 <div id="menu"><h1>SIARAN<br>03:00</h1>
