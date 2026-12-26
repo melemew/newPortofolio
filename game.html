@@ -63,6 +63,11 @@ details{max-width:34em}summary{cursor:pointer}dl{display:grid;grid-template-colu
 #penuh,#atur,#mic{background:#000a;border:1px solid #f4f0d844;padding:4px 10px}
 #vhs::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 25vmin 8vmin #000;animation:napas 6s ease-in-out infinite}
 @keyframes napas{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){#vhs::after{animation:none}}
+/* tata letak HP: jongkok di bawah lompat, jam di samping stamina */
+#jongkok{right:calc(108px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
+#lompat{bottom:calc(96px + env(safe-area-inset-bottom))}
+#hud .jam{left:calc(60% + 10px)!important;right:auto!important;bottom:2px!important;line-height:1;white-space:nowrap}
+#nick{width:100%;box-sizing:border-box;margin-bottom:6px;padding-left:30px;user-select:text}
 </style></head><body>
 <div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
 <button id="use">Ambil</button><button id="jongkok">Jongkok</button>
@@ -70,8 +75,9 @@ details{max-width:34em}summary{cursor:pointer}dl{display:grid;grid-template-colu
 <div id="pad" hidden><div id="typed">___</div><div id="keys"></div><button id="close">Tutup</button></div>
 <div id="menu"><h1>SIARAN<br>03:00</h1>
 <p>Temukan 3 kaset, susun kodenya, buka pintunya. Jangan bersuara terlalu keras.</p>
-<nav><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4)</button>
+<nav><input id="nick" placeholder="nickname kamu" maxlength="12" aria-label="Nickname" autocomplete="off"><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4)</button>
 <span class="gabung"><input id="code" placeholder="kode room" size="9" maxlength="4" aria-label="Kode room"><button id="join">Gabung</button></span>
+<button id="batal" hidden>Batalkan room</button>
 <button id="reset">Hapus checkpoint</button></nav><div id="msg" role="status"></div>
 <details><summary>Cara main</summary><dl><dt>WASD, mouse</dt><dd>jalan dan melihat</dd><dt>Klik / E</dt><dd>ambil atau pakai</dd><dt>Shift, C, Spasi</dt><dd>lari, jongkok, lompat</dd><dt>V, Esc</dt><dd>mic, lepas mouse</dd><dt>Di HP</dt><dd>geser kiri untuk jalan, kanan untuk melihat</dd></dl></details>
 <p class="awas">Pakai headphone. Ada jumpscare dan layar berkedip.</p>
