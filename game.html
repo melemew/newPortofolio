@@ -40,15 +40,40 @@ body{position:fixed;inset:0;font-size:clamp(15px,4.2vmin,22px)}
 #lompat{display:none;position:fixed;right:calc(108px + env(safe-area-inset-right));bottom:calc(74px + env(safe-area-inset-bottom));width:74px;height:74px;border:2px solid #fff5;border-radius:50%;touch-action:none}
 @media(pointer:coarse){body.main #lompat{display:block}}
 #mic{display:none;position:fixed;right:100px;top:52px;z-index:3}body.main #mic{display:block}body.kunci :is(#mic,#lompat){display:none}
+:root{--kapur:#f4f0d8;--amber:#ffc83d;--darah:#e0242f}
+#menu{gap:14px;background:linear-gradient(90deg,#000 0 26%,#000b 45%,#0000 70%)}
+#menu::before{width:min(340px,70vw);min-height:8px}
+#menu h1{font-size:clamp(52px,15vmin,132px);line-height:.78;margin-top:8px;color:var(--kapur)}
+#menu nav{display:flex;flex-direction:column;align-items:stretch;width:min(340px,100%)}
+#menu nav button{text-align:left;border:0;background:none;padding:6px 8px 6px 30px;position:relative;font-size:1.25em}
+#menu nav button:is(:hover,:focus-visible){background:var(--kapur);color:#000}
+#menu nav button:is(:hover,:focus-visible)::before{content:"▶";position:absolute;left:8px}
+#menu nav button:disabled{opacity:.4}#reset{opacity:.6}
+.gabung{display:flex;gap:8px;padding-left:30px}.gabung input{width:0;flex:1;text-transform:lowercase;user-select:text}
+#menu nav .gabung button{padding:4px 12px}#msg{color:var(--amber)}
+details{max-width:34em}summary{cursor:pointer}dl{display:grid;grid-template-columns:auto 1fr;gap:0 18px;margin:8px 0}dt{color:var(--amber)}dd{margin:0}
+.awas{color:#ff8a8f}
+#hud .tugas{font-size:1.1em;line-height:1.2}.tugas>small{display:block;opacity:.7;margin-top:4px}
+.kaset{display:flex;gap:8px;margin-top:8px}.slot{min-width:58px;border:2px solid #f4f0d855;border-top-width:8px;padding:0 6px;text-align:center;background:#0008;opacity:.55}
+.slot.ada{opacity:1;border-color:var(--amber);color:var(--amber)}.slot small{display:block;font-size:.7em;opacity:1;margin:0}
+#hud .daftar{top:100px;right:20px;text-align:right}.daftar span{display:block;opacity:.65}.daftar .bicara{opacity:1;color:var(--amber)}
+#hud .tenaga{height:8px;background:none;border:1px solid #f4f0d866}.tenaga i{background:repeating-linear-gradient(90deg,var(--kapur) 0 8px,#0000 8px 11px)}
+#hud .dengar{left:0;right:0;top:58%;text-align:center;color:var(--darah)}
+#hud .warta{left:0;right:0;bottom:56px;background:var(--darah);color:#fff;padding:4px 12px;text-shadow:none}
+#penuh,#atur,#mic{background:#000a;border:1px solid #f4f0d844;padding:4px 10px}
+#vhs::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 25vmin 8vmin #000;animation:napas 6s ease-in-out infinite}
+@keyframes napas{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){#vhs::after{animation:none}}
 </style></head><body>
 <div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
 <button id="use">Ambil</button><button id="jongkok">Jongkok</button>
 <button id="lompat">Lompat</button><button id="mic">Mic</button><button id="atur">Sensi</button><div id="geserSensi" hidden><input id="sensi" type="range" min="0.3" max="3" step="0.1" aria-label="Sensitivitas layar"></div>
 <div id="pad" hidden><div id="typed">___</div><div id="keys"></div><button id="close">Tutup</button></div>
-<div id="menu"><h1>SIARAN 03:00</h1>
-<p>Cari 3 kaset, susun kodenya, buka pintu.<br>WASD jalan, mouse melihat, klik atau E mengambil, Esc melepas mouse, Shift untuk lari, tahan C untuk jongkok, Spasi lompat, V mic (di HP, dorong jauh). Di HP: geser kiri untuk jalan, kanan untuk melihat.</p>
-<p>Gunakan headphone. Game ini berisi jumpscare dan layar berkedip.</p><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4 pemain)</button>
-<div><input id="code" placeholder="kode room" size="10" maxlength="4"> <button id="join">Gabung</button></div>
-<button id="reset">Hapus checkpoint</button><div id="msg"></div>
+<div id="menu"><h1>SIARAN<br>03:00</h1>
+<p>Temukan 3 kaset, susun kodenya, buka pintunya. Jangan bersuara terlalu keras.</p>
+<nav><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4)</button>
+<span class="gabung"><input id="code" placeholder="kode room" size="9" maxlength="4" aria-label="Kode room"><button id="join">Gabung</button></span>
+<button id="reset">Hapus checkpoint</button></nav><div id="msg" role="status"></div>
+<details><summary>Cara main</summary><dl><dt>WASD, mouse</dt><dd>jalan dan melihat</dd><dt>Klik / E</dt><dd>ambil atau pakai</dd><dt>Shift, C, Spasi</dt><dd>lari, jongkok, lompat</dd><dt>V, Esc</dt><dd>mic, lepas mouse</dd><dt>Di HP</dt><dd>geser kiri untuk jalan, kanan untuk melihat</dd></dl></details>
+<p class="awas">Pakai headphone. Ada jumpscare dan layar berkedip.</p>
 <small>Model: "PSX Horror Entity" oleh puck_psx, "PSX Horror Creature" oleh RunBun Studios, "Smily horror monster" oleh Bento (CC BY 4.0); "Destare PSX Analog Horror" oleh Stare (CC BY-ND 4.0). Pemain: "Wiz - Konosuba" oleh Glayer3d (CC BY-NC 4.0), "Character_Male_GreenJacket" oleh Wardster, "Asian Girl PS1/PS2 Character" oleh McPato (CC BY 4.0). Sumber: Sketchfab.</small></div>
 <script type="module" src="game.js"></script></body></html>

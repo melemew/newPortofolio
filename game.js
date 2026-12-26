@@ -402,7 +402,7 @@ function pikir(h, i, pemain, dt) {
 
 // ! teror pelan: sosok di ujung lorong, langkah di belakang, lampu padam
 const redup = scene.children.find(o => o.isHemisphereLight);
-scene.fog.density = .13;
+scene.fog.density = .148;
 let sosok, dilihat = 0, umur = 0, tungguSosok = 25, jalanLama = 0, tungguPadam = 70, padamSampai = 0;
 const posLama = new THREE.Vector3();
 function langkahPalsu(tunda) {
@@ -444,7 +444,7 @@ addEventListener('keydown', e => { if (e.code === 'Space' && main) { e.preventDe
 $('lompat').onpointerdown = lompat;
 
 // ! voice chat jarak dekat. Semua pemain saling menelepon langsung.
-let peer, aliranKu, micAktif = true, meter, bisingSampai = 0, radiusBising = 0;
+let peer, aliranKu, micAktif = true, meter, bisingSampai = 0, radiusBising = 0, bicaraSampai = 0;
 const obrolan = new Map(); // id pemain -> { call, gain, pan, audio }
 const sampel = new Float32Array(512);
 async function siapMic() {
@@ -493,10 +493,42 @@ function bising() {
     if (meter && micAktif) {
         meter.getFloatTimeDomainData(sampel);
         const keras = Math.sqrt(sampel.reduce((n, v) => n + v * v, 0) / sampel.length);
+        if (keras > .015) bicaraSampai = waktu + .35;
         if (keras > .03) { radiusBising = Math.min(22, 7 + keras * 120); bisingSampai = waktu + .6; }
     }
     if (waktu < bunyiJatuh) return Math.max(9, waktu < bisingSampai ? radiusBising : 0);
     return waktu < bisingSampai ? radiusBising : 0;
+}
+
+// ! suasana: dengung rendah, desis neon, ketukan jauh, debu di sorot senter
+let dengung, desis, tungguKetuk = 14;
+const debu = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 450 }, () => (Math.random() - .5) * 7), 3)),
+    new THREE.PointsMaterial({ color: 0x9a9270, size: .012, transparent: true, opacity: .6 }));
+scene.add(debu);
+function nadaTetap(f, tipe, tujuan) { const o = ac.createOscillator(); o.type = tipe; o.frequency.value = f; o.connect(tujuan); o.start(); }
+function ketuk(tunda, pan) {
+    const o = ac.createOscillator(), g = ac.createGain(), p = ac.createStereoPanner(), t = ac.currentTime + tunda;
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + .2);
+    g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.001, t + .5); p.pan.value = pan;
+    o.connect(g).connect(p).connect(keluaran); o.start(t); o.stop(t + .5);
+}
+function suasana(dt, takut) {
+    debu.position.copy(cam.position); debu.rotation.y = waktu * .03; debu.position.y += Math.sin(waktu * .4) * .1;
+    if (!ac || !keluaran) return;
+    if (!dengung) {
+        dengung = ac.createGain(); desis = ac.createGain(); dengung.gain.value = desis.gain.value = 0;
+        dengung.connect(keluaran); desis.connect(keluaran);
+        nadaTetap(41, 'sine', dengung); nadaTetap(43.3, 'sine', dengung); // selisih kecil = denyut tidak nyaman
+        nadaTetap(120, 'sawtooth', desis);
+    }
+    const hening = main && !st.menang ? Math.max(0, 1 - takut * 1.6) : 0;
+    dengung.gain.setTargetAtTime(.22 * hening, ac.currentTime, .5);
+    desis.gain.setTargetAtTime(waktu < padamSampai ? 0 : .012 * hening, ac.currentTime, .03);
+    if (main && (tungguKetuk -= dt) < 0) {
+        tungguKetuk = 18 + Math.random() * 25; const sisi = Math.random() < .5 ? -.9 : .9;
+        for (let i = 0; i < 3; i++) ketuk(i * .55, sisi);
+    }
 }
 
 // ! menu & multiplayer
@@ -538,7 +570,7 @@ function sambung(c) { // sisi tamu
     c.on('open', mulai);
     c.on('data', d => {
         if (d.penuh) { main = false; $('menu').hidden = false; document.body.classList.remove('main'); document.exitPointerLock?.(); $('msg').textContent = 'Room penuh (maks. 4 pemain).'; return; }
-        if (d.no) { nomor = d.no; keTitikAwal(); }
+        if (d.no) { nomor = d.no; aku = d.k; keTitikAwal(); }
         if (d.st) terapkan(d);
     });
     c.on('close', () => { [...teman.keys()].forEach(hapus); info = 'Koneksi ke host terputus.'; });
@@ -548,7 +580,7 @@ function terima(c) {
     if (tamu.size >= 3) return c.on('open', () => { c.send({ penuh: true }); setTimeout(() => c.close(), 500); });
     const no = [1, 2, 3].find(n => ![...tamu.values()].some(t => t.no === n));
     c.no = no; tamu.set(c.peer, c);
-    c.on('open', () => { c.send({ no }); if (!main) mulai(); });
+    c.on('open', () => { c.send({ no, k: karakterSlot(no) }); if (!main) mulai(); });
     c.on('data', d => { if (d.p) teman.set(c.peer, d.p); if (d.a) aksi(d.a); });
     const putus = () => { tamu.delete(c.peer); hapus(c.peer); info = 'Seorang pemain keluar.'; };
     c.on('close', putus); c.on('error', putus);
@@ -571,15 +603,30 @@ $('join').onclick = async () => {
 };
 
 // ! karakter pemain, diacak tiap game
-const aku = Math.random() * 3 | 0;
+const urutan = [0, 1, 2];
+for (let i = 2; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [urutan[i], urutan[j]] = [urutan[j], urutan[i]]; }
+let aku = urutan[0];
+const karakterSlot = no => urutan[no % 3] + (no >= 3 ? 3 : 0); // 3..5 = model sama, warna beda
+let gambarIkon;
+function ikonSuara() {
+    gambarIkon ||= gambar(g => {
+        g.clearRect(0, 0, 128, 128);
+        g.fillStyle = '#000c'; g.fillRect(8, 24, 112, 80);
+        g.fillStyle = g.strokeStyle = '#f4f0d8'; g.lineWidth = 8;
+        g.beginPath(); g.moveTo(24, 50); g.lineTo(42, 50); g.lineTo(64, 32); g.lineTo(64, 96); g.lineTo(42, 78); g.lineTo(24, 78); g.fill();
+        for (const r of [16, 33]) { g.beginPath(); g.arc(68, 64, r, -.85, .85); g.stroke(); }
+    });
+    const ikon = new THREE.Sprite(new THREE.SpriteMaterial({ map: gambarIkon, transparent: true, fog: false }));
+    ikon.position.y = 2.05; ikon.visible = false; return ikon;
+}
 const wujud = new Map(); // id -> model di scene
 function buatKarakter(k) {
-    const id = ['p2', 'p4', 'p5'][k] || 'p2';
+    const id = ['p2', 'p4', 'p5'][k % 3] || 'p2';
     const g = new THREE.Group(); g.visible = false;
     loader.load(`./models/pemain/${id}/scene.gltf`, ({ scene: m, animations }) => {
         const b = ukur(m), s = 1.65 / (b.max.y - b.min.y), c = b.getCenter(new THREE.Vector3());
         m.scale.multiplyScalar(s); m.position.multiplyScalar(s).sub(V(c.x * s, c.z * s, b.min.y * s)); g.add(m);
-        m.traverse(o => { if (o.isMesh) { ps1(o.material); o.frustumCulled = false; if (o.material.map) o.material.map.magFilter = THREE.NearestFilter; } });
+        m.traverse(o => { if (o.isMesh) { ps1(o.material); o.frustumCulled = false; if (k > 2) o.material.color?.set(0x7f9cff); if (o.material.map) o.material.map.magFilter = THREE.NearestFilter; } });
         g.userData.pose = rangka(m); g.userData.fase = 0;
         const cahaya = new THREE.PointLight(0xfff2cc, 1.5, 4); cahaya.position.set(0, 1.4, .6); g.add(cahaya);
     }, undefined, e => {
@@ -670,7 +717,7 @@ renderer.setAnimationLoop(() => {
     }
     if ((conn?.open || tamu.size) && (kirim += dt) > .066) {
         kirim = 0;
-        const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, j: jongkok, s: bising(), h: udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu };
+        const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, j: jongkok, s: bising(), v: micAktif && waktu < bicaraSampai, h: udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu };
         if (peran === 'guest') conn.send({ p: me });
         else {
             const h = hantu.map((h, i) => [h.position.x, h.position.z, h.rotation.y, h.visible, otak[i].kejar]);
@@ -682,8 +729,9 @@ renderer.setAnimationLoop(() => {
     const takut = Math.max(0, 1 - ancam / 8);
     if (main && !st.menang && takut && (detak -= dt) < 0) { nada(55, .18, .4); detak = 1.1 - takut * .7; }
     senter.intensity = waktu < padamSampai ? 0 : Math.random() < takut * .25 ? 3 : 40;
-    redup.intensity = waktu < padamSampai ? .04 : .4;
+    redup.intensity = waktu < padamSampai ? .02 : .26;
     musik.volume = Math.max(0, 1 - takut * 1.6); // hening saat ia dekat
+    suasana(dt, takut);
     if (main && !st.menang) teror(dt);
     cv.style.filter = `saturate(${1 - takut * .8}) brightness(${1 - takut * .2})`;
     if (main && ++frame % 4 === 0) gambarTV(st.t);
@@ -699,8 +747,10 @@ renderer.setAnimationLoop(() => {
     lantai.forEach(l => l.material.emissive.set(st.kunci ? 0x223388 : 0));
     for (const [id, data] of teman) {
         let t = wujud.get(id);
-        if (!t) { t = buatKarakter(data.k); wujud.set(id, t); scene.add(t); t.position.set(data.x, 0, data.z); }
-        const u = t.userData, sisa = Math.hypot(data.x - t.position.x, data.z - t.position.z);
+        if (t && t.userData.k !== data.k) { scene.remove(t); t = null; }
+        if (!t) { t = buatKarakter(data.k); t.userData.k = data.k; t.userData.ikon = ikonSuara(); t.add(t.userData.ikon); wujud.set(id, t); scene.add(t); t.position.set(data.x, 0, data.z); }
+        const u = t.userData; u.ikon.visible = !!data.v; u.ikon.scale.setScalar(.38 + Math.sin(waktu * 14) * .03);
+        const sisa = Math.hypot(data.x - t.position.x, data.z - t.position.z);
         const halus = sisa > 4 ? 1 : 1 - Math.exp(-15 * dt);
         t.visible = true;
         t.position.set(t.position.x + (data.x - t.position.x) * halus, (data.j ? -.35 : 0) + (data.h || 0), t.position.z + (data.z - t.position.z) * halus);
@@ -710,7 +760,7 @@ renderer.setAnimationLoop(() => {
         if (sisa > .02) u.jalanSampai = waktu + .15;
         const jalan = waktu < u.jalanSampai;
         if (jalan) u.fase += dt * 8;
-        u.pose?.(u.fase, jalan ? (data.k === 0 ? .5 : 1) : 0, p < 1 ? data.a.j : null, p, data.j);
+        u.pose?.(u.fase, jalan ? (data.k % 3 === 0 ? .5 : 1) : 0, p < 1 ? data.a.j : null, p, data.j);
     }
     waktu += dt;
     hantu.forEach((h, i) => {
@@ -723,18 +773,20 @@ renderer.setAnimationLoop(() => {
         if (i < 3) badan.scale.set(1 - Math.sin(t / 2) * .02, 1 + Math.sin(t / 2) * .035, 1); // Destare tidak diubah bentuknya
     });
     // co-op: host melihat angka, guest melihat urutan
-    const petunjuk = st.ambil.map((a, i) => {
-        if (!a) return null;
-        const urut = ['pertama', 'kedua', 'ketiga'][i], warna = ['A', 'B', 'C'][i];
-        return peran === 'solo' ? `digit ${urut} = ${st.kode[i]}` : peran === 'host' ? `kaset ${warna}: angka ${st.kode[i]}` : `kaset ${warna}: digit ${urut}`;
-    }).filter(Boolean).join(' | ');
-    const tugas = st.menang ? 'SIARAN BERAKHIR. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : 'Cari kaset, masukkan kode di panel hijau.';
+    const slot = st.ambil.map((ada, i) => {
+        const isi = !ada ? '--' : peran === 'guest' ? `ke-${i + 1}` : st.kode[i];
+        return `<span class="slot${ada ? ' ada' : ''}"><small>${'ABC'[i]}</small>${isi}</span>`;
+    }).join('');
+    const tugas = st.menang ? 'Siaran berakhir. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : 'Cari kaset, lalu masukkan kodenya di panel hijau.';
     const jam = `03:${String(st.t / 60 | 0).padStart(2, '0')}:${String(st.t % 60 | 0).padStart(2, '0')}`;
-    $('hud').innerHTML = `<div class="tugas">${tugas}<br>Level ${st.level}/3, ${st.ambil.filter(Boolean).length}/3 kaset<br>${petunjuk}<br>${peran === 'solo' ? 'Main sendiri' : `${teman.size + 1}/4 pemain`}<br>${bising() ? 'Suaramu terdengar!' : ''}<br>${gagalModel}<br>${info}</div><div class="rec">● REC</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div><div class="warta">${st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : ''}</div>`;
+    const baris = (nama, v) => `<span class="${v ? 'bicara' : ''}">${v ? '◀)) ' : ''}${nama}</span>`;
+    const daftar = peran === 'solo' ? '' : baris('Kamu', micAktif && waktu < bicaraSampai) + [...teman.values()].map((t, i) => baris(`Teman ${i + 1}, ${Math.round(jarak(t, cam.position))} m`, t.v)).join('');
+    const warta = st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : '';
+    $('hud').innerHTML = `<div class="tugas">${tugas}<span class="kaset">${slot}</span><small>Level ${st.level} dari 3. ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
     if (st.menang) document.exitPointerLock?.();
     if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
         const k = pajangan; k.visible = true; k.rotation.y = Math.sin(waktu * .6) * .5;
-        const d = waktu % 9, j = d < 3 ? (aku === 0 ? .5 : 1) : 0; // contoh: jalan, ambil, pakai
+        const d = waktu % 9, j = d < 3 ? (aku % 3 === 0 ? .5 : 1) : 0; // contoh: jalan, ambil, pakai
         k.userData.pose?.(waktu * 7, j, d < 3 ? null : d < 6 ? 'ambil' : 'pakai', (d % 3) / 3);
         k.rotation.y = .9 + Math.sin(waktu * .4) * .4;
         kamEtalase.aspect = cam.aspect; kamEtalase.position.set(0, 1, 3.2);
