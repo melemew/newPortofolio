@@ -1,6 +1,6 @@
 import * as THREE from 'https://esm.sh/three@0.160.0';
 
-export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S, pemain, buatKarakter, status, nada }) {
+export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S, pemain, buatKarakter, status, nada, titik }) {
     const css = document.createElement('style');
     css.textContent = `body.cs :is(#hud,#cross,#use,#stik,#lari,#jongkok,#lompat,#ganti,#atur,#mic,#chat,#back,#penuh){display:none!important}
 #csTeks{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none;white-space:pre-line;font-size:clamp(40px,12vmin,110px);text-shadow:4px 0 #a0001e,-4px 0 #00569a}
@@ -97,7 +97,39 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
         h.position.copy(asli); h.visible = tampak; h.rotation.y = putar;
     }
 
+    const ket = t => { teks.style.cssText = 'font-size:clamp(22px,6vmin,48px);align-items:flex-end;padding:0 16px 14vh'; teks.textContent = t; };
+    const foto = () => renderer.render(scene, kam);
+    // putari sebuah benda, radius kecil supaya kamera tidak menembus dinding
+    const putari = (p, k, y, r = 1.2) => { const a = -1 + halus(k) * 2; kam.position.set(p.x + Math.sin(a) * r, y, p.z + Math.cos(a) * r); kam.lookAt(p.x, .8, p.z); foto(); };
+    const jalanDepan = () => { const [x, z] = tembok(awal.x + S, awal.z) ? [0, 1] : [1, 0]; return d => [awal.x + x * d, awal.z + z * d]; };
+
     const ADEGAN = {
+        kolam: [13, t => {
+            const d = jalanDepan(), [x0, z0] = d(0), [x1, z1] = d(S * .9), { tuas, pipa } = titik();
+            if (t < 4) { // jatuh ke air lalu meluncur di permukaan
+                const y = t < 1 ? 3 - halus(t) * 1.45 : 1.55 + Math.sin(t * 3) * .05;
+                geser([x0, y, z0], [x1, y, z1], (t - 1) / 3, [d(S * 3)[0], 1.3, d(S * 3)[1]]); foto(); ket(t > 1.2 ? 'LEVEL 2\nKOLAM TANPA UJUNG' : '');
+            } else if (t < 7) { putari(tuas[0].p, (t - 4) / 3, 2.2); ket('Putar 3 tuas untuk menyurutkan air.'); }
+            else if (t < 10) { putari(pipa[0], (t - 7) / 3, 2); ket('Jongkok di pipa untuk sembunyi.'); }
+            else { const x = keluar.x, z = keluar.z; geser([x, 2.4, z - 1.4], [x, 1.7, z - .7], (t - 10) / 3, [x, .9, z + 1.35]); foto(); ket('Jalan keluarnya terendam.'); }
+        }],
+        surut: [5, t => {
+            const x = keluar.x, z = keluar.z;
+            geser([x, 2.6, z - 1.4], [x, 1.5, z - 1], t / 5, [x, .5, z + 1.35]); foto(); ket('Airnya surut...');
+        }],
+        desa: [14, t => {
+            const { tv, tanaman } = titik();
+            if (t < 5) { geser([-20, 24, 40], [8, 11, 22], t / 5, [0, 1, 0]); foto(); ket('LEVEL 3\nDESA YANG TIDAK PERNAH SELESAI'); }
+            else if (t < 8) { putari(tv, (t - 5) / 3, 1.8, 1.4); ket('TV-nya rusak. Perbaiki dulu.'); }
+            else if (t < 11) { putari(tanaman, (t - 8) / 3, 1.6); ket('Hanya ada satu tumbuhan. Siram.'); }
+            else { const x = keluar.x, z = keluar.z; geser([x, 1.6, z - 14], [x, 1.6, z - 7], (t - 11) / 3, [x, 1.5, z]); foto(); ket('Kalau langit gelap, masuk ke rumah.'); }
+        }],
+        malam: [4.5, t => {
+            const x = keluar.x, z = keluar.z, h = hantu[0], asli = h.position.clone(), tampak = h.visible, putar = h.rotation.y;
+            h.position.set(x, 0, z - 2 - halus((t - 1) / 3.5) * 8); h.visible = t > 1; h.rotation.y = Math.PI;
+            geser([x, 1.6, z - 13], [x, 1.5, z - 12.4], t / 4.5, [x, 1.4, z]); foto(); ket(t < 1.8 ? 'Matahari padam.' : 'MEREKA TAHU KAMU DI MANA');
+            h.position.copy(asli); h.visible = tampak; h.rotation.y = putar;
+        }],
         pembuka: [19, t => {
             if (t < 4) { geser([1.8, 1.5, -.7], [-.6, 1.4, -.8], t / 4, [0, .9, 1.5]); gambarRuang(() => kuis(t)); }
             else if (t < 7) { geser([0, 2.5, 3.7], [.3, 2.2, 3.1], (t - 4) / 3, [0, 1, -1.2]); gambarRuang(() => kuis(t)); }
@@ -121,9 +153,9 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
         }],
     };
 
-    let aktif = null, mulaiPada = 0, detik = -1, buka = false, menang = false;
-    const putar = nama => { aktif = nama; mulaiPada = performance.now(); detik = -1; lewat.hidden = false; document.body.classList.add('cs'); };
-    const selesai = () => { aktif = null; lewat.hidden = true; teks.textContent = ''; document.body.classList.remove('cs'); };
+    let lihat = 0, sudahSurut = false, sudahMalam = 0, aktif = null, mulaiPada = 0, detik = -1, buka = false, menang = false;
+    const putar = nama => { teks.textContent = ''; teks.style.cssText = ''; aktif = nama; mulaiPada = performance.now(); detik = -1; lewat.hidden = false; document.body.classList.add('cs'); };
+    const selesai = () => { aktif = null; lewat.hidden = true; teks.textContent = ''; teks.style.cssText = ''; renderer.domElement.style.filter = ''; document.body.classList.remove('cs'); };
     lewat.onclick = selesai;
     addEventListener('keydown', e => {
         if (!aktif) return;
@@ -136,7 +168,15 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
         get aktif() { return !!aktif; },
         render(main) { // true kalau cutscene yang menggambar frame ini
             const st = status();
-            if (!main) { if (aktif) selesai(); buka = menang = false; return false; }
+            if (!main) { if (aktif) selesai(); buka = menang = false; lihat = 0; return false; }
+            const surut = !!st.tuas?.every(Boolean);
+            if (lihat !== st.benih) { // level baru
+                lihat = st.benih; sudahSurut = surut; sudahMalam = st.malam ? st.benih : 0;
+                const baru = !st.pasang && !st.tvOk && !st.air && !st.ambil.some(Boolean) && !st.tuas?.some(Boolean);
+                if (baru && st.level > 1) putar(st.level === 2 ? 'kolam' : 'desa');
+            }
+            if (st.level === 2 && surut && !sudahSurut) { sudahSurut = true; putar('surut'); }
+            if (st.level === 3 && st.malam && sudahMalam !== st.benih) { sudahMalam = st.benih; putar('malam'); }
             if (st.menang && !menang) putar('tamat'); else if (st.buka && !buka) putar('pintu');
             buka = st.buka; menang = st.menang;
             if (!aktif) return false;
@@ -146,6 +186,9 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
                 detik = Math.floor(t);
                 if (aktif === 'pembuka' && detik >= 7 && detik < 10) nada(950, .8, .12, 'square');
                 if (aktif === 'pembuka' && detik === 16) nada(60, 1, .5);
+                if (aktif === 'kolam' && detik === 1) nada(90, .7, .5, 'triangle');
+                if (aktif === 'surut') nada(120 - detik * 15, 1, .25, 'sawtooth');
+                if (aktif === 'malam') nada(55 + detik * 8, 1, .4, 'sawtooth');
                 if (aktif === 'pintu' && detik >= 1 && detik < 4) nada(70, .9, .3, 'sawtooth');
             }
             kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix();

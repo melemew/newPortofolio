@@ -1034,7 +1034,7 @@ const clock = new THREE.Clock();
 const dn = buatDunia({ THREE, scene, gambar, sel, S, peta, st: () => st, cam, dinding: dindingMesh.material, dasar, atap, redup, notif, kirim: a => kirimAksi(a) });
 let sedangLari = false, stamina = 4, kirim = 0, platT = [-99, -99];
 const cs = buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S, nada, status: () => st,
-    buatKarakter, // karakter tiap pemain yang tersambung, diri sendiri di urutan pertama
+    titik: dn.titik, buatKarakter, // karakter tiap pemain yang tersambung, diri sendiri di urutan pertama
     pemain: () => [aku, ...(peran === 'host' ? [...tamu.values()].map(c => teman.get(c.peer)?.k ?? karakterSlot(c.no))
         : [...teman.values()].map(t => t.k))].slice(0, 4) });
 renderer.setAnimationLoop(() => {

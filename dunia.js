@@ -105,5 +105,5 @@ export function buatDunia({ THREE, scene, gambar, sel, S, peta, st, cam, dinding
         if (s.level === 3) return `${s.malam ? 'MALAM, masuk rumah!' : 'Pagi.'} TV ${s.tvOk ? 'beres' : 'rusak'}, tanaman ${s.siram ? 'segar' : s.air ? 'siap disiram' : 'layu'}.`;
         return '';
     };
-    return { bangun, update, aman, pakai, aksi, beres, kering, tugas };
+    return { titik: () => ({ tuas, pipa, tv, tanaman }), bangun, update, aman, pakai, aksi, beres, kering, tugas };
 }
