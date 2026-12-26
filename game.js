@@ -310,6 +310,9 @@ cv.onpointerup = cv.onpointercancel = e => delete jari[e.pointerId];
 
 // ! audio statis
 let gain, ac, keluaran, teriak;
+let latar, jalurSuara, redam = 1; // latar = semua bunyi game, jalurSuara = suara teman
+const KERAS_TEMAN = 4; // naikkan kalau suara teman masih kurang keras
+const SAAT_BICARA = .4; // sisa volume bunyi lain saat teman bicara (0..1)
 const buffer = {};
 const musik = new Audio('./audio/musik.mp3'); musik.loop = true; musik.volume = 1;
 const suaraHantu = [];
@@ -319,7 +322,10 @@ function suara() {
     if (ac) return void ac.resume(); // dipakai ulang setelah room dibatalkan
     try {
         ac = new AudioContext();
-        keluaran = ac.createDynamicsCompressor(); keluaran.connect(ac.destination);
+        keluaran = ac.createDynamicsCompressor(); latar = ac.createGain(); keluaran.connect(latar).connect(ac.destination);
+        jalurSuara = ac.createDynamicsCompressor(); // limiter supaya suara yang diperbesar tidak pecah
+        jalurSuara.threshold.value = -6; jalurSuara.knee.value = 6; jalurSuara.ratio.value = 12; jalurSuara.attack.value = .003;
+        jalurSuara.connect(ac.destination);
         const muat = n => fetch(`./audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => buffer[n] = b);
         const putar = (buffer, keras, pan, loop) => {
             const src = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner();
@@ -470,7 +476,7 @@ function pasang(id, call) {
         if (o.gain) return;
         o.audio = new Audio(); o.audio.srcObject = aliran; o.audio.muted = true; o.audio.play().catch(() => {}); // Chrome butuh ini agar aliran jalan
         o.gain = ac.createGain(); o.gain.gain.value = 0; o.pan = ac.createStereoPanner();
-        ac.createMediaStreamSource(aliran).connect(o.gain).connect(o.pan).connect(ac.destination);
+        ac.createMediaStreamSource(aliran).connect(o.gain).connect(o.pan).connect(jalurSuara);
     });
     const lepas = () => obrolan.get(id) === o && putusSuara(id);
     call.on('close', lepas); call.on('error', lepas);
@@ -483,10 +489,14 @@ const jawab = call => { call.answer(aliranKu); pasang(call.peer, call); };
 // makin jauh makin pelan, hilang di 18 m
 function aturObrolan() {
     ac?.resume();
+    const bicara = id => { const t = teman.get(id); return !!t?.v && jarak(t, cam.position) < 18; };
+    const adaBicara = [...obrolan.keys()].some(bicara);
+    redam += ((adaBicara ? SAAT_BICARA : 1) - redam) * .12; // turun dan naik halus
+    if (latar) latar.gain.value = redam;
     for (const [id, o] of obrolan) {
         const t = teman.get(id); if (!t || !o.gain) continue;
         const d = jarak(t, cam.position), r = cam.rotation.y;
-        o.gain.gain.value = Math.max(0, 1 - d / 18) ** 1.5 * 2;
+        o.gain.gain.setTargetAtTime(Math.max(0, 1 - d / 18) * KERAS_TEMAN * (adaBicara && !bicara(id) ? SAAT_BICARA : 1), ac.currentTime, .05);
         o.pan.pan.value = THREE.MathUtils.clamp(((t.x - cam.position.x) * Math.cos(r) - (t.z - cam.position.z) * Math.sin(r)) / Math.max(d, 1), -1, 1);
     }
 }
@@ -774,7 +784,7 @@ renderer.setAnimationLoop(() => {
     if (main && !st.menang && takut && (detak -= dt) < 0) { nada(55, .18, .4); detak = 1.1 - takut * .7; }
     senter.intensity = waktu < padamSampai ? 0 : Math.random() < takut * .25 ? 3 : 40;
     redup.intensity = waktu < padamSampai ? .02 : .26;
-    musik.volume = Math.max(0, 1 - takut * 1.6); // hening saat ia dekat
+    musik.volume = Math.max(0, 1 - takut * 1.6) * redam; // hening saat ia dekat
     suasana(dt, takut);
     if (main && !st.menang) teror(dt);
     cv.style.filter = `saturate(${1 - takut * .8}) brightness(${1 - takut * .2})`;
