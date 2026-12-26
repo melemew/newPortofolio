@@ -181,7 +181,8 @@ function bangkit() {
     jongkokSentuh = lariSentuh = false; $('jongkok').classList.remove('aktif'); $('lari').classList.remove('aktif');
     if (peran !== 'guest') rumah.forEach((p, i) => { hantu[i].position.copy(p); hantu[i].visible = false; otak[i] = { ingat: 0, hitung: 0 }; });
     if (sosok) sosok.visible = false;
-    if (st.sebab === 'mati') info = 'Kembali ke checkpoint terakhir.';
+    if (st.sebab === 'mati') info = `Kembali ke checkpoint. Sisa kesempatan: ${st.nyawa}.`;
+    if (st.sebab === 'habis') info = 'Semua gugur. Mulai lagi dari awal.';
 }
 
 // ! hantu
@@ -232,9 +233,10 @@ const hantu = [
 
 // ! state (dipegang host)
 let gugur = false, tonton = 0, cobaKu = -1;
+let mayat = { x: 0, z: 0 }, ditontonId = null; // tempat gugur, dan pemain yang sedang ditonton
 let st = { kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, level: 1, benih: 1 + Math.random() * 1e9 | 0 };
 const KUNCI_CP = 'siaran-cp';
-const simpan = () => { try { const { level, benih, kode, ambil, kunci, cp } = st; localStorage.setItem(KUNCI_CP, JSON.stringify({ level, benih, kode, ambil, kunci, cp })); } catch {} };
+const simpan = () => { try { const { level, benih, kode, ambil, kunci, cp, nyawa } = st; localStorage.setItem(KUNCI_CP, JSON.stringify({ level, benih, kode, ambil, kunci, cp, nyawa })); } catch {} };
 const hapusCp = () => { try { localStorage.removeItem(KUNCI_CP); localStorage.removeItem('siaran-level'); } catch {} };
 function muatCp() {
     let d, lama = 1; // dibaca dulu, karena ulang() menimpa simpanan
@@ -243,10 +245,15 @@ function muatCp() {
     if (d?.benih && d.kode?.length === 3 && d.ambil?.length === 3) { Object.assign(st, d, { sebab: 'lanjut' }); simpan(); }
     dibangun = 0;
 }
-// semua pemain gugur: labirin dan progres tetap, hanya kembali ke checkpoint
-function ulangCp() { Object.assign(st, { coba: st.coba + 1, sebab: 'mati', buka: false, t: 0 }); }
+// semua pemain gugur: kalau sudah ada progres, ada 2 kesempatan lanjut dari checkpoint. selain itu ulang dari awal
+function semuaGugur() {
+    const adaProgres = st.level > 1 || st.kunci || st.ambil.some(Boolean);
+    if (!adaProgres || st.nyawa <= 0) return ulang(1, 'habis');
+    Object.assign(st, { nyawa: st.nyawa - 1, coba: st.coba + 1, sebab: 'mati', buka: false, t: 0 });
+    simpan();
+}
 function ulang(level, sebab) {
-    Object.assign(st, { level, sebab, benih: 1 + Math.random() * 1e9 | 0, kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, cp: null, coba: 0 });
+    Object.assign(st, { level, sebab, benih: 1 + Math.random() * 1e9 | 0, kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, cp: null, coba: 0, nyawa: 2 });
     simpan();
 }
 let peran = 'solo', conn, main = false, nomor = 0, info = '';
@@ -706,7 +713,7 @@ $('host').onclick = async () => {
     const s = sesi; await siapMic();
     if (s !== sesi) return stopMic();
     const id = Math.random().toString(36).slice(2, 6);
-    peer = new Peer('siaran0300-' + id); peer.on('error', gagal); peer.on('call', jawab);
+    peer = new Peer('siaran0301-' + id); peer.on('error', gagal); peer.on('call', jawab);
     peer.on('open', () => $('msg').textContent = `Kode room: ${id}. Menunggu teman…`);
     peer.on('connection', terima);
 };
@@ -715,7 +722,7 @@ $('join').onclick = async () => {
     const s = sesi; await siapMic();
     if (s !== sesi) return stopMic();
     peer = new Peer(); peer.on('error', gagal); peer.on('call', jawab);
-    peer.on('open', () => sambung(peer.connect('siaran0300-' + $('code').value.trim().toLowerCase())));
+    peer.on('open', () => sambung(peer.connect('siaran0301-' + $('code').value.trim().toLowerCase())));
 };
 
 // ! karakter pemain, diacak tiap game
@@ -838,7 +845,9 @@ renderer.setAnimationLoop(() => {
         }
         const p = cam.position;
         const pemain = [...(gugur ? [] : [{ x: p.x, z: p.z, l: sedangLari, j: jongkok, s: bising() }]), ...[...teman.values()].filter(hidup)];
-        if (peran !== 'guest' && !pemain.length) ulangCp();
+        // gugur semua hanya jika host DAN setiap tamu yang tersambung sudah melapor gugur di percobaan ini
+        const habis = gugur && [...tamu.keys()].every(id => { const t = teman.get(id); return t && t.m && t.b === st.benih && t.c === st.coba; });
+        if (peran !== 'guest' && habis) semuaGugur();
         else if (peran !== 'guest') { // simulasi host
             st.t += dt;
             const n = st.ambil.filter(Boolean).length;
@@ -850,20 +859,20 @@ renderer.setAnimationLoop(() => {
             // plat: injakan bertahan 2 dtk (co-op) atau 14 dtk (solo)
             plat.forEach((q, i) => { if (st.kunci && pemain.some(o => jarak(o, q) < 1)) platT[i] = st.t; });
             if (platT.every(t => st.t - t < (pemain.length > 1 ? 2 : 14))) st.buka = true;
-            if (st.buka && pemain.some(o => jarak(o, keluar) < 1.2)) { if (st.level < 3) ulang(st.level + 1, 'naik'); else { st.menang = true; hapusCp(); } }
+            if (st.buka && pemain.some(o => jarak(o, keluar) < 1.2)) { if (st.level < 3) { const nyawa = st.nyawa; ulang(st.level + 1, 'naik'); st.nyawa = nyawa; simpan(); } else { st.menang = true; hapusCp(); } }
         }
         // tertangkap
         let dekat = 99;
         hantu.forEach(h => { if (h.visible) dekat = Math.min(dekat, jarak(h.position, p)); });
         if (dekat < .9 && !gugur && st.coba === cobaKu) { // tertangkap: jadi penonton sampai semua gugur
-            gugur = true; document.body.classList.add('spek'); $('pad').hidden = true; sedangLari = false;
+            gugur = true; mayat = { x: p.x, z: p.z }; document.body.classList.add('spek'); $('pad').hidden = true; sedangLari = false;
             kaget(hantu.find(h => h.visible && jarak(h.position, p) === dekat), 1.2);
         }
         if (gain) gain.gain.value = .02 + Math.max(0, 8 - dekat) * .025;
     }
     if ((conn?.open || tamu.size) && (kirim += dt) > .066) {
         kirim = 0;
-        const me = { x: cam.position.x, z: cam.position.z, l: sedangLari, j: jongkok, s: bising(), v: micAktif && waktu < bicaraSampai, h: udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu, n: nick, c: st.coba, m: gugur };
+        const me = { x: gugur ? mayat.x : cam.position.x, z: gugur ? mayat.z : cam.position.z, /* bukan posisi kamera penonton */ l: sedangLari, j: jongkok, s: bising(), v: micAktif && waktu < bicaraSampai, h: udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu, n: nick, c: st.coba, m: gugur };
         if (peran === 'guest') conn.send({ p: me });
         else {
             const h = hantu.map((h, i) => [h.position.x, h.position.z, h.rotation.y, h.visible, otak[i].kejar]);
@@ -911,12 +920,14 @@ renderer.setAnimationLoop(() => {
     }
     // kamera penonton: ikut mata pemain yang masih hidup
     let ditonton = '';
+    ditontonId = null;
     if (gugur) {
         const daftarHidup = [...teman].filter(([, d]) => hidup(d));
         if (daftarHidup.length) {
             const [id, d] = daftarHidup[tonton % daftarHidup.length], m = wujud.get(id);
             if (m) {
-                m.visible = false;
+                ditontonId = id; m.visible = false;
+                for (const lain of wujud.values()) if (Math.hypot(lain.position.x - m.position.x, lain.position.z - m.position.z) < .9) lain.visible = false; // jangan menutupi kamera
                 cam.position.set(m.position.x, (d.j ? 1 : 1.6) + (d.h || 0), m.position.z);
                 cam.rotation.set(0, d.r, 0);
                 ditonton = bersih(d.n) || 'teman';
@@ -943,7 +954,7 @@ renderer.setAnimationLoop(() => {
     const baris = (nama, v) => `<span class="${v ? 'bicara' : ''}">${v ? '◀)) ' : ''}${nama}</span>`;
     const daftar = peran === 'solo' ? '' : baris(nick || 'Kamu', micAktif && waktu < bicaraSampai) + [...teman.values()].map((t, i) => baris(`${bersih(t.n) || `Teman ${i + 1}`}, ${t.m ? 'gugur' : `${Math.round(jarak(t, cam.position))} m`}`, t.v && (gugur || !t.m))).join('');
     const warta = st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : '';
-    $('hud').innerHTML = `<div class="tugas">${tugas}<span class="kaset">${slot}</span><small>Level ${st.level} dari 3. ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
+    $('hud').innerHTML = `<div class="tugas">${tugas}<span class="kaset">${slot}</span><small>Level ${st.level} dari 3. Kesempatan: ${st.nyawa ?? 2}. ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
     if (st.menang) document.exitPointerLock?.();
     if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
         const k = pajangan; k.visible = true; k.rotation.y = Math.sin(waktu * .6) * .5;
