@@ -1,6 +1,6 @@
 import * as THREE from 'https://esm.sh/three@0.160.0';
 
-export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S, pemain, buatKarakter, status, nada, titik }) {
+export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S, pemain, buatKarakter, status, nada, titik, raksasa }) {
     const css = document.createElement('style');
     css.textContent = `body.cs :is(#hud,#cross,#use,#stik,#lari,#jongkok,#lompat,#ganti,#atur,#mic,#chat,#back,#penuh){display:none!important}
 #csTeks{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none;white-space:pre-line;font-size:clamp(40px,12vmin,110px);text-shadow:4px 0 #a0001e,-4px 0 #00569a}
@@ -49,7 +49,7 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
     const cahayaTV = new THREE.PointLight(0x9fc4ff, 5, 8); cahayaTV.position.set(0, 1.2, -.7);
     ruang.add(cahayaTV, new THREE.HemisphereLight(0x8890b0, 0x201810, 1.8));
 
-    const kam = new THREE.PerspectiveCamera(60, 1, .05, 60);
+    const kam = new THREE.PerspectiveCamera(60, 1, .1, 1500);
     const lampu = new THREE.PointLight(0xfff2cc, 6, 12); kam.add(lampu); scene.add(kam);
 
     const terang = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.7), new THREE.MeshBasicMaterial({ color: 0xdfffe8, fog: false }));
@@ -100,7 +100,7 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
     const ket = t => { teks.style.cssText = 'font-size:clamp(22px,6vmin,48px);align-items:flex-end;padding:0 16px 14vh'; teks.textContent = t; };
     const foto = () => renderer.render(scene, kam);
     // putari sebuah benda, radius kecil supaya kamera tidak menembus dinding
-    const putari = (p, k, y, r = 1.2) => { const a = -1 + halus(k) * 2; kam.position.set(p.x + Math.sin(a) * r, y, p.z + Math.cos(a) * r); kam.lookAt(p.x, .8, p.z); foto(); };
+    const putari = (p, k, y, r = 1.2) => { const a = -1 + halus(k) * 2; kam.position.set(p.x + Math.sin(a) * r, p.y + y, p.z + Math.cos(a) * r); kam.lookAt(p.x, p.y + .8, p.z); foto(); };
     const jalanDepan = () => { const [x, z] = tembok(awal.x + S, awal.z) ? [0, 1] : [1, 0]; return d => [awal.x + x * d, awal.z + z * d]; };
 
     const ADEGAN = {
@@ -114,16 +114,16 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
         }],
         desa: [14, t => {
             const { tv, tanaman } = titik();
-            if (t < 5) { geser([-20, 24, 40], [8, 11, 22], t / 5, [0, 1, 0]); foto(); ket('LEVEL 3\nDESA YANG TIDAK PERNAH SELESAI'); }
+            if (t < 5) { const { x, y, z } = awal; geser([x - 60, y + 55, z + 80], [x + 25, y + 30, z + 50], t / 5, [x, y, z]); foto(); ket('LEVEL 3\nDESA YANG TIDAK PERNAH SELESAI'); }
             else if (t < 8) { putari(tv, (t - 5) / 3, 1.8, 1.4); ket('TV-nya rusak. Perbaiki dulu.'); }
             else if (t < 11) { putari(tanaman, (t - 8) / 3, 1.6); ket('Hanya ada satu tumbuhan. Siram.'); }
-            else { const x = keluar.x, z = keluar.z; geser([x, 1.6, z - 14], [x, 1.6, z - 7], (t - 11) / 3, [x, 1.5, z]); foto(); ket('Kalau langit gelap, masuk ke rumah.'); }
+            else { const { x, y, z } = keluar; geser([x, y + 1.8, z - 9], [x, y + 1.7, z - 5], (t - 11) / 3, [x, y + 1.5, z]); foto(); ket('Kalau langit gelap, masuk ke rumah.'); }
         }],
-        malam: [4.5, t => {
-            const x = keluar.x, z = keluar.z, h = hantu[0], asli = h.position.clone(), tampak = h.visible, putar = h.rotation.y;
-            h.position.set(x, 0, z - 2 - halus((t - 1) / 3.5) * 8); h.visible = t > 1; h.rotation.y = Math.PI;
-            geser([x, 1.6, z - 13], [x, 1.5, z - 12.4], t / 4.5, [x, 1.4, z]); foto(); ket(t < 1.8 ? 'Matahari padam.' : 'MEREKA TAHU KAMU DI MANA');
-            h.position.copy(asli); h.visible = tampak; h.rotation.y = putar;
+        malam: [4.5, t => { // kamera mendongak ke makhluk raksasa di kejauhan
+            const p = hantu[0].position, t2 = raksasa.tinggi, dx = awal.x - p.x, dz = awal.z - p.z, d = Math.hypot(dx, dz) || 1;
+            const x = p.x + dx / d * 48, z = p.z + dz / d * 48, y = Math.max(p.y, raksasa.tanah(x, z)) + 6;
+            geser([x, y, z], [x - dx / d * 9, y, z - dz / d * 9], t / 4.5, [p.x, p.y + t2 * .55, p.z]); foto();
+            ket(t < 1.8 ? 'Matahari padam.' : 'MEREKA TAHU KAMU DI MANA');
         }],
         pembuka: [19, t => {
             if (t < 4) { geser([1.8, 1.5, -.7], [-.6, 1.4, -.8], t / 4, [0, .9, 1.5]); gambarRuang(() => kuis(t)); }
@@ -136,7 +136,8 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
         pintu: [6, t => {
             const x = keluar.x, z = keluar.z;
             daun.position.y = halus((t - .8) / 2.8) * 2.7;
-            geser([x, 1.6, z - 1.4], [x, 1.3, z - .6], t / 4, [x, 1.3, z + 1.35]);
+            const y = keluar.y; geser([x, y + 1.6, z - 1.4], [x, y + 1.3, z - .6], t / 4, [x, y + 1.3, z + 1.35]);
+            terang.position.set(x, y + 1.35, z + 1.48);
             terang.visible = true; renderer.render(scene, kam); terang.visible = false;
             if (t > 4) { renderer.domElement.style.filter = `brightness(${Math.random() < .5 ? 0 : 1 - (t - 4) / 2})`; teks.textContent = t > 4.8 ? 'LARI!' : ''; }
         }],
