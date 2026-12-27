@@ -1,5 +1,5 @@
 import { buatDunia } from './dunia.js?v=20';
-import { buatDesa } from './desa.js?v=20';
+import { buatDesa } from './desa.js?v=24';
 import { buatRaksasa } from './raksasa.js?v=23';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';

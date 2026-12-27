@@ -305,7 +305,7 @@ function generate(){
  world=new THREE.Group();scene.add(world);solids=[];floors=[];houses=[];doors=[];
  big={x:R(-90,90),z:R(-130,-90),h:62,s:52};
  hills=[big];for(let i=0;i<110;i++)hills.push({x:R(-340,340),z:R(-340,340),h:R(5,16),s:R(22,46)});
- const n=HP?34:55+(acak()*10|0);
+ const n=55+(acak()*10|0); // harus sama di HP dan PC: rumah menentukan tinggi tanah
  for(let i=0;i<9000&&houses.length<n;i++){const x=R(-275,275),z=R(-275,275);
   if(Math.hypot(x,z+60)<24)continue;
   if(Math.hypot(x-big.x,z-big.z)<72||Math.hypot(raw(x+8,z)-raw(x-8,z),raw(x,z+8)-raw(x,z-8))>5.5||houses.some(p=>Math.hypot(x-p.x,z-p.z)<27))continue;
