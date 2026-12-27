@@ -1,6 +1,6 @@
 import { buatDunia } from './dunia.js?v=20';
 import { buatDesa } from './desa.js?v=20';
-import { buatRaksasa } from './raksasa.js?v=20';
+import { buatRaksasa } from './raksasa.js?v=21';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { rangka, ukur } from './rig.js';
@@ -229,15 +229,18 @@ function bangun() {
 }
 
 // ! level 3: map Desa Bukit Acak + makhluk raksasa
-let desa, raksasa, kaki = 0, raksasaTampak = false, jeritRaksasaPada = -99, raksasaKejar = false, kagetRaksasa = 0;
+const JML_RAKSASA = 4;
+let desa, raksasa, para = [], kaki = 0, raksasaTampak = false, jeritRaksasaPada = -99, raksasaKejar = false, kagetRaksasa = 0;
 function siapkanDesa() {
     const aktif = st.level === 3;
     if (aktif && !desa) {
         desa = buatDesa(THREE, renderer, scene, HP); scene.add(desa.grup);
-        raksasa = buatRaksasa(THREE, HP); raksasa.tanah = desa.tanah; scene.add(raksasa.grup);
+        raksasa = buatRaksasa(THREE, HP); raksasa.tanah = desa.tanah;
+        para = Array.from({ length: JML_RAKSASA }, (_, i) => raksasa.salin(i / JML_RAKSASA));
+        para.forEach(m => scene.add(m.grup));
         buatLayarKaget();
     }
-    if (desa) { desa.grup.visible = aktif; raksasa.grup.visible = false; }
+    if (desa) { desa.grup.visible = aktif; para.forEach(m => m.grup.visible = false); }
     if (aktif) desa.bangun(st.benih); else scene.environment = null;
     desaAktif = aktif; resize();
     cam.far = aktif ? 1500 : 60; cam.updateProjectionMatrix();
@@ -272,15 +275,23 @@ function petunjuk() {
     const a = Math.atan2(q.x - cam.position.x, q.z - cam.position.z) - cam.rotation.y - Math.PI;
     return `<br>${nama}: ${Math.round(jarak(q, cam.position))} m ${'↑↖←↙↓↘→↗'[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]}`;
 }
-// AI raksasa (posisinya memakai hantu[0] supaya ikut tersinkron di multiplayer)
-function pikirRaksasa(h, pemain, dt) {
-    const o = otak[0], luar = pemain.filter(p => !dn.aman(p));
-    if (!raksasaTampak) { // muncul 75 m dari salah satu pemain
-        const p = pemain[0] || cam.position, a = Math.random() * 6.3;
-        h.position.set(p.x + Math.cos(a) * 75, 0, p.z + Math.sin(a) * 75); o.tuju = null; raksasaTampak = true;
+// AI raksasa (posisinya memakai hantu[0..3] supaya ikut tersinkron di multiplayer)
+// pagi: diam di tempat. malam: mengejar pemain di luar rumah dengan jalan cepat
+function sebarRaksasa(pemain) { // di empat arah, 80 m dari pemain
+    const p = pemain[0] || cam.position, awalSudut = Math.random() * 6.3;
+    for (let i = 0; i < JML_RAKSASA; i++) {
+        const a = awalSudut + i * Math.PI * 2 / JML_RAKSASA, h = hantu[i];
+        h.position.set(p.x + Math.cos(a) * 80, 0, p.z + Math.sin(a) * 80);
+        h.rotation.y = Math.atan2(p.x - h.position.x, p.z - h.position.z);
+        otak[i].tuju = null;
     }
-    const q = luar.sort((a, b) => jarak(a, h.position) - jarak(b, h.position))[0];
-    o.kejar = !!q && jarak(q, h.position) < 110;
+    raksasaTampak = true;
+}
+function pikirRaksasa(i, pemain, dt) {
+    const h = hantu[i], o = otak[i];
+    if (!st.malam) { o.kejar = false; o.tuju = null; return; }
+    const q = pemain.filter(p => !dn.aman(p)).sort((a, b) => jarak(a, h.position) - jarak(b, h.position))[0];
+    o.kejar = !!q;
     if (q) o.tuju = V(q.x, q.z);
     else if (!o.tuju || jarak(o.tuju, h.position) < 3) { // semua bersembunyi: mondar-mandir di sekitar rumah
         const p = pemain[0] || cam.position, a = Math.random() * 6.3;
@@ -288,13 +299,19 @@ function pikirRaksasa(h, pemain, dt) {
     }
     const dx = o.tuju.x - h.position.x, dz = o.tuju.z - h.position.z, sisa = Math.hypot(dx, dz);
     if (sisa < .5) return;
-    const laju = Math.min(sisa, (o.kejar ? 5 : 3) * dt);
+    const laju = Math.min(sisa, (o.kejar ? 6.5 : 4) * dt);
     h.position.x += dx / sisa * laju; h.position.z += dz / sisa * laju;
+    for (let j = 0; j < JML_RAKSASA; j++) { // jangan saling menumpuk
+        const lain = hantu[j].position, d = jarak(lain, h.position);
+        if (j === i || d >= 9 || !d) continue;
+        h.position.x += (h.position.x - lain.x) / d * 3 * dt; h.position.z += (h.position.z - lain.z) / d * 3 * dt;
+    }
     let beda = Math.atan2(dx, dz) - h.rotation.y; beda = Math.atan2(Math.sin(beda), Math.cos(beda));
-    h.rotation.y += beda * Math.min(1, dt * 2);
+    h.rotation.y += beda * Math.min(1, dt * 3);
 }
 // gerak tubuh, suara langkah, dan teriakan (berjalan di semua pemain)
-let kanalRaksasa, posRaksasa = V(), gerakSampai = 0, malamDulu = false;
+let kanalRaksasa, malamDulu = false;
+const posRaksasa = Array.from({ length: JML_RAKSASA }, () => V()), gerakSampai = Array(JML_RAKSASA).fill(0);
 function jeritRaksasa(keras, jeda = 14) {
     if (!ac || !keluaran || !buffer['raksasa-jerit'] || ac.currentTime - jeritRaksasaPada < jeda) return;
     jeritRaksasaPada = ac.currentTime;
@@ -302,37 +319,43 @@ function jeritRaksasa(keras, jeda = 14) {
     src.connect(g).connect(keluaran); src.start(ac.currentTime, 1.3); // 1,3 detik awal file hening
 }
 function aturRaksasa(dt) {
-    const h = hantu[0], ada = st.level === 3 && !!raksasa, tampak = ada && h.visible;
+    const ada = st.level === 3 && !!raksasa;
+    let dekat = -1, d = 999; // raksasa terdekat: sumber suara langkah dan teriakan
     if (ada) {
-        const geser = Math.hypot(h.position.x - posRaksasa.x, h.position.z - posRaksasa.z);
-        if (geser > .002 && geser < 5) gerakSampai = waktu + .3;
-        posRaksasa.copy(h.position);
         desa.update(dt, cam, !!st.malam, waktu);
         redup.intensity = 0;
         scene.fog.color.copy(desa.kabut); scene.fog.density = st.malam ? .006 : .0032;
-        desa.pintu().forEach((d, i) => d.open = !!st.pintu?.includes(i));
-        raksasa.grup.visible = tampak;
-        if (tampak) {
-            raksasa.grup.position.set(h.position.x, desa.tanah(h.position.x, h.position.z), h.position.z);
-            raksasa.grup.rotation.y = h.rotation.y;
-            raksasa.update(dt, waktu < gerakSampai);
-        }
+        desa.pintu().forEach((q, i) => q.open = !!st.pintu?.includes(i));
     }
-    const d = tampak ? jarak(h.position, cam.position) : 999;
+    para.forEach((m, i) => {
+        const h = hantu[i], tampak = ada && h.visible;
+        m.grup.visible = tampak;
+        if (!tampak) return;
+        const geser = Math.hypot(h.position.x - posRaksasa[i].x, h.position.z - posRaksasa[i].z);
+        if (!st.malam) gerakSampai[i] = 0;
+        else if (geser > .002 && geser < 5) gerakSampai[i] = waktu + .3;
+        posRaksasa[i].copy(h.position);
+        m.grup.position.set(h.position.x, desa.tanah(h.position.x, h.position.z), h.position.z);
+        m.grup.rotation.y = h.rotation.y;
+        m.update(dt, waktu < gerakSampai[i], otak[i].kejar ? 1.7 : 1.2);
+        const j = jarak(h.position, cam.position);
+        if (j < d) { d = j; dekat = i; }
+    });
+    const malam = ada && dekat >= 0 && !!st.malam;
     if (ac && keluaran && buffer['raksasa-jalan']) {
         if (!kanalRaksasa) {
             const src = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner();
             src.buffer = buffer['raksasa-jalan']; src.loop = true; src.loopStart = .2; src.loopEnd = 9.1; g.gain.value = 0;
-            src.connect(g).connect(p).connect(keluaran); src.start(); kanalRaksasa = { g, p };
+            src.connect(g).connect(p).connect(keluaran); src.start(); kanalRaksasa = { g, p, src };
         }
-        kanalRaksasa.g.gain.setTargetAtTime(main && tampak && waktu < gerakSampai ? Math.max(0, 1 - d / 140) ** 1.6 * 2.6 : 0, ac.currentTime, .15);
-        if (tampak) kanalRaksasa.p.pan.value = arahDari(h.position)[1];
+        kanalRaksasa.g.gain.setTargetAtTime(main && malam && waktu < gerakSampai[dekat] ? Math.max(0, 1 - d / 140) ** 1.6 * 2.6 : 0, ac.currentTime, .15);
+        if (malam) { kanalRaksasa.p.pan.value = arahDari(hantu[dekat].position)[1]; kanalRaksasa.src.playbackRate.value = otak[dekat].kejar ? 1.5 : 1.1; }
     }
-    if (main && tampak) {
-        if (!malamDulu) jeritRaksasa(1.2, 4);                       // teriakan saat muncul
-        else if (otak[0].kejar && d < 70) jeritRaksasa(Math.max(.5, 1.6 - d / 60)); // saat mengejar
+    if (main && malam) {
+        if (!malamDulu) jeritRaksasa(1.2, 4);                        // teriakan saat malam tiba
+        else if (otak[dekat].kejar && d < 70) jeritRaksasa(Math.max(.5, 1.6 - d / 60)); // saat mengejar
     }
-    malamDulu = tampak;
+    malamDulu = malam;
 }
 // jumpscare: wajah raksasa menyergap
 let layarKaget;
@@ -1315,8 +1338,8 @@ renderer.setAnimationLoop(kini => {
             st.t += dt;
             const n = st.ambil.filter(Boolean).length;
             hantu.forEach((h, i) => {
-                h.visible = st.level === 3 ? !!st.malam && i === 0 : st.t > 20 && i <= n;
-                if (st.level === 3 && i === 0) { if (h.visible) pikirRaksasa(h, pemain, dt); else raksasaTampak = false; return; }
+                h.visible = st.level === 3 ? i < JML_RAKSASA : st.t > 20 && i <= n;
+                if (st.level === 3) { if (!raksasaTampak) sebarRaksasa(pemain); pikirRaksasa(i, pemain, dt); return; }
                 if (!h.visible) return;
                 pikir(h, i, pemain.filter(o => !dn.aman(o)), dt);
             });
@@ -1328,12 +1351,12 @@ renderer.setAnimationLoop(kini => {
         // tertangkap
         let dekat = 99;
         hantu.forEach(h => { if (h.visible) dekat = Math.min(dekat, jarak(h.position, p)); });
-        if (dekat < (st.level === 3 ? 5 : .9) && !gugur && !dn.aman({ x: p.x, z: p.z, y: st.level === 3 ? kaki : undefined, j: jongkok }) && st.coba === cobaKu) { // tertangkap: jadi penonton sampai semua gugur
+        if (dekat < (st.level === 3 ? (st.malam ? 5 : 0) : .9) && !gugur && !dn.aman({ x: p.x, z: p.z, y: st.level === 3 ? kaki : undefined, j: jongkok }) && st.coba === cobaKu) { // tertangkap: jadi penonton sampai semua gugur
             gugur = true; mayat = { x: p.x, z: p.z }; document.body.classList.add('spek'); $('pad').hidden = true; sedangLari = false;
             if (st.level === 3) { kagetRaksasa = 1.8; jeritRaksasa(2, 0); navigator.vibrate?.(500); }
             else kaget(hantu.find(h => h.visible && jarak(h.position, p) === dekat), 1.2);
         }
-        if (gain) gain.gain.value = .02 + Math.max(0, 8 - dekat) * .025;
+        if (gain) gain.gain.value = .02 + (st.level === 3 && !st.malam ? 0 : Math.max(0, 8 - dekat) * .025);
     }
     if ((conn?.open || tamu.size || lapor.menonton()) && (kirim += dt) > .066) {
         kirim = 0;
@@ -1347,7 +1370,7 @@ renderer.setAnimationLoop(kini => {
         }
     }
     let ancam = 99;
-    hantu.forEach(h => { if (h.visible) ancam = Math.min(ancam, jarak(h.position, cam.position)); });
+    hantu.forEach(h => { if (h.visible && (st.level !== 3 || st.malam)) ancam = Math.min(ancam, jarak(h.position, cam.position)); });
     const takut = Math.max(0, 1 - ancam / (st.level === 3 ? 45 : 8));
     if (main && !st.menang && takut && (detak -= dt) < 0) { nada(55, .18, .4); detak = 1.1 - takut * .7; }
     senter.intensity = waktu < padamSampai ? 0 : Math.random() < takut * .25 ? 3 : 40;

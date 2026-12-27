@@ -112,10 +112,9 @@ mon.scale.setScalar(3.8);mon.position.set(0,0,0);mon.updateMatrixWorld(true);
 const box3=new THREE.Box3().setFromObject(mon),mid=box3.getCenter(new THREE.Vector3()),r=box3.getSize(new THREE.Vector3()).length()/2;
 const J=(x,y,d)=>mon.localToWorld(at(x,y,d)),v3=()=>[V(0,0,0),V(0,0,0)];
 const S0=[J(180,68,5.75),J(250,68,5.75)],E0=[J(108,110,5.8),J(284,76,5.1)],H0=[J(140,210,5.1),J(287,115,3.9)];
-const E1=v3(),H1=v3(),s=mon.scale.x,L1=1.6*s,L2=2.1*s,ground=box3.min.y-r*.03;
+const s=mon.scale.x,L1=1.6*s,L2=2.1*s,ground=box3.min.y-r*.03;
 const wajah=at(211,69,4.65).multiplyScalar(s);
-const U={t:{value:0},off:{value:V(0,0,0)},mid:{value:mid},rad:{value:r},S:{value:S0},E:{value:E0},H:{value:H0},En:{value:E1},Hn:{value:H1},sc:{value:s}};
-const walkShader=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader=`uniform float t,rad,sc;uniform vec3 off,mid,S[2],E[2],H[2],En[2],Hn[2];
+const shaderJalan=U=>sh=>{Object.assign(sh.uniforms,U);sh.vertexShader=`uniform float t,rad,sc;uniform vec3 off,mid,S[2],E[2],H[2],En[2],Hn[2];
  float seg(vec3 p,vec3 a,vec3 b){vec3 ab=b-a;return distance(p,a+ab*clamp(dot(p-a,ab)/dot(ab,ab),0.,1.));}
  // pindahkan titik dari ruas lama (a-b) ke ruas baru (c-d)
  vec3 bone(vec3 p,vec3 a,vec3 b,vec3 c,vec3 d){float la=length(b-a),lb=length(d-c);vec3 u=(b-a)/la,w=(d-c)/lb;
@@ -142,16 +141,20 @@ const badan=new THREE.BufferGeometry(),isi=new Float32Array(kulit.reduce((n,q)=>
 let p0=0;for(const q of kulit){isi.set(q.attributes.position.array,p0);p0+=q.attributes.position.array.length}
 badan.setAttribute('position',new THREE.BufferAttribute(isi,3));
 skin0.fog=true;
-for(const m of[skin0,glow]){m.onBeforeCompile=walkShader;m.customProgramCacheKey=()=>'makhluk'}
+// badan dan wajah (geometri) dipakai bersama; material dan pose dibuat per makhluk
+function salin(fase=0){
+const E1=v3(),H1=v3();
+const U={t:{value:0},off:{value:V(0,0,0)},mid:{value:mid},rad:{value:r},S:{value:S0},E:{value:E0},H:{value:H0},En:{value:E1},Hn:{value:H1},sc:{value:s}};
+const bahan=[skin0,glow].map(asal=>{const m=asal.clone();m.onBeforeCompile=shaderJalan(U);m.customProgramCacheKey=()=>'makhluk';return m});
 const dalam=new THREE.Group();
-for(const[q,m]of[[badan,skin0],[muka,glow]]){const o=new THREE.Mesh(q,m);o.frustumCulled=false;dalam.add(o)}
+for(const[q,m]of[[badan,bahan[0]],[muka,bahan[1]]]){const o=new THREE.Mesh(q,m);o.frustumCulled=false;dalam.add(o)}
 // telapak di y=0, tengah badan di titik asal, wajah menghadap +Z
 const k=TINGGI/(box3.max.y-ground),pusat=new THREE.Group(),grup=new THREE.Group();
 pusat.add(dalam);pusat.position.set(-mid.x,-ground,-mid.z);
 const skala=new THREE.Group();skala.add(pusat);skala.scale.setScalar(k);grup.add(skala);
 const PERIOD=1.82,STANCE=.64,A=Math.min(r*.24,5*STANCE*PERIOD/2/k); // langkah seirama dengan suara kaki (~0,91 dtk)
-let walking=true,speed=0,cycle=0,T=0;
-function pose(dt){T+=dt;speed+=((walking?1:0)-speed)*Math.min(1,dt*2.5);cycle+=dt*Math.max(speed,.15)/PERIOD;
+let walking=true,speed=0,cycle=fase,T=fase*5,tempo=1;
+function pose(dt){T+=dt;speed+=((walking?1:0)-speed)*Math.min(1,dt*2.5);cycle+=dt*(walking?Math.max(speed,.15):speed)*tempo/PERIOD;
  const w=cycle*Math.PI*2,off=U.off.value;
  off.set(Math.sin(w)*r*.035,Math.sin(w*2+.6)*r*.022+Math.sin(T*1.1)*r*.006,Math.sin(w*2-.4)*r*.02);
  dalam.position.copy(off);U.t.value=T;
@@ -159,15 +162,15 @@ function pose(dt){T+=dt;speed+=((walking?1:0)-speed)*Math.min(1,dt*2.5);cycle+=d
   if(p<STANCE)z=A-2*A*p/STANCE;                       // telapak menapak, terdorong ke belakang
   else{const q=(p-STANCE)/(1-STANCE),m=-2*A/STANCE*(1-STANCE); // ayun ke depan, kecepatan menyambung mulus
    const q2=q*q,q3=q2*q;z=(2*q3-3*q2+1)*-A+(q3-2*q2+q)*m+(-2*q3+3*q2)*A+(q3-q2)*m;up=Math.pow(Math.sin(Math.PI*q),2)*r*.2}
+  z*=speed;up*=speed; // saat diam, kedua kaki menapak sejajar
   // target dalam ruang diam: dikurangi gerak badan agar telapak tidak ikut bergeser
   const world=V(S.x+side*r*.2,ground+r*.05+up,mid.z+r*.12+z),tgt=world.clone().sub(off),u=tgt.clone().sub(S);
   const d=Math.min(u.length(),L1+L2-.05);u.normalize();H1[i].copy(S).addScaledVector(u,d);
   const a=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-a*a)),pole=V(side,.55,-.45);pole.addScaledVector(u,-pole.dot(u)).normalize();
   E1[i].copy(S).addScaledVector(u,a).addScaledVector(pole,h);}
 }
-const update=(dt,jalan)=>{walking=jalan;pose(dt)};
+const update=(dt,jalan,cepat=1)=>{walking=jalan;tempo=cepat;pose(dt)};
 update(0,false);
-return{grup,update,tinggi:TINGGI,
- wajah:wajah.clone().add(pusat.position).multiplyScalar(k),lebar:(box3.max.x-box3.min.x)*k,
- fc};
+return{grup,update}}
+return{salin,tinggi:TINGGI,fc};
 }
