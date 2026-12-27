@@ -1,6 +1,6 @@
 // Panel admin: buka game.html#admin. Yang diakui hanya pemilik kunci privat (tidak disimpan di repo).
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
-const PUB = {"kty":"EC","crv":"P-256","x":"5fkz87xYSCTK2ucLziiaJu3-ZI8J4QJPGlvfciv7DHQ","y":"bPa19U11r98tqkrlVKVtmdsDYzDpCFYR6Me_l7ES5K8"};
+const PUB = {"kty":"EC","crv":"P-256","x":"7fjaaPMHJZYtcD4Kd9dV3hrIY6aI--CyY2PghbY2usc","y":"9uCX1FwfuL4lTqVgtxCd8xjjQNItIeaj9Ynk3zrcIks"};
 const HUB = 'siaran0302-pengawas', ALG = { name: 'ECDSA', namedCurve: 'P-256' }, TTD = { name: 'ECDSA', hash: 'SHA-256' };
 const teks = s => new TextEncoder().encode(s);
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));

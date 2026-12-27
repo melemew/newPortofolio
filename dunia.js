@@ -1,4 +1,4 @@
-import { buatKolam } from './kolam.js?v=12';
+import { buatKolam } from './kolam.js?v=15';
 // Level 2 (poolrooms) dan level 3 (desa siang/malam ala Level 94)
 export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, cam, dinding, dasar, atap, lama, redup, notif, kirim }) {
     const grup = new THREE.Group(); scene.add(grup);
@@ -13,13 +13,13 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
     let kolam, peta2, rumahKolam, tuas = [], tv, ember, tanaman, daun, malamLalu = false;
     const dekat = (a, r = 2) => a && Math.hypot(a.x - cam.position.x, a.z - cam.position.z) < r;
     const denah = document.createElement('canvas'); denah.width = denah.height = 352;
-    denah.style.cssText = 'position:fixed;left:10px;top:64px;width:110px;height:110px;opacity:.8;pointer-events:none;z-index:2'; denah.hidden = true; document.body.appendChild(denah);
+    denah.style.cssText = 'position:fixed;left:10px;top:64px;width:110px;height:110px;opacity:.8;pointer-events:none;z-index:2';
     const kabutAsli = scene.fog, latarAsli = scene.background, hemi = [redup.color.clone(), redup.groundColor.clone()], kabutKolam = new THREE.Fog(0xcfe3e0, 12, 60);
     const kering = () => st().level !== 2 || st().tuas?.every(Boolean);
 
     function bangun(level, acakSel, keluar, posTV) {
         grup.clear(); tuas = []; ember = tanaman = null; malamLalu = false;
-        dinding.map = asli[0]; kolam?.suara(false); denah.hidden = true;
+        dinding.map = asli[0]; kolam?.suara(false);
         scene.fog = kabutAsli; scene.background = latarAsli; redup.groundColor.copy(hemi[1]); renderer.toneMapping = THREE.NoToneMapping; cam.far = 60; cam.updateProjectionMatrix();
         dasar.material.map = level === 3 ? rumput : asli[1]; dasar.visible = level !== 2;
         atap.visible = level === 1;
@@ -27,7 +27,7 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
         scene.fog.color.copy(langit); scene.fog.density = .148; redup.color.copy(sinar);
         if (level === 2) {
             const wadah = new THREE.Group(); grup.add(wadah);
-            kolam = buatKolam(THREE, wadah, denah); peta2 = kolam.bangun(st().benih); denah.hidden = false;
+            kolam = buatKolam(THREE, wadah, denah); peta2 = kolam.bangun(st().benih);
             scene.fog = kabutKolam; scene.background = kabutKolam.color; cam.far = 100; cam.updateProjectionMatrix();
             renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
             for (let i = 0; i < 3; i++) {

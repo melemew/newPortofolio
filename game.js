@@ -1,9 +1,9 @@
-import { buatDunia } from './dunia.js?v=12';
+import { buatDunia } from './dunia.js?v=15';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { rangka, ukur } from './rig.js';
 import { buatCutscene } from './cutscene.js?v=12';
-import { laporRoom, panelAdmin } from './admin.js?v=14';
+import { laporRoom, panelAdmin } from './admin.js?v=15';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
 
 const $ = id => document.getElementById(id);
@@ -226,7 +226,7 @@ function bangkit() {
     keTitikAwal();
     if (st.cp) cam.position.set(st.cp.x + titik[nomor][0], 1.6, st.cp.z + titik[nomor][1]);
     cam.rotation.x = cam.rotation.z = 0;
-    udara = vy = 0; tinggiMata = 1.6; stamina = 4; platT = [-99, -99]; $('pad').hidden = true;
+    udara = vy = lompatLalu = 0; tinggiMata = 1.6; stamina = 4; platT = [-99, -99]; $('pad').hidden = true;
     jongkokSentuh = lariSentuh = false; $('jongkok').classList.remove('aktif'); $('lari').classList.remove('aktif');
     if (peran !== 'guest') rumah.forEach((p, i) => { hantu[i].position.copy(p); hantu[i].visible = false; otak[i] = { ingat: 0, hitung: 0 }; });
     if (sosok) sosok.visible = false;
@@ -281,7 +281,7 @@ const hantu = [
 });
 
 // ! state (dipegang host)
-let gugur = false, tonton = 0, cobaKu = -1;
+let gugur = false, tonton = 0, cobaKu = -1, lompatLalu = 0;
 let mayat = { x: 0, z: 0 }, ditontonId = null; // tempat gugur, dan pemain yang sedang ditonton
 let st = { kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, level: 1, benih: 1 + Math.random() * 1e9 | 0 };
 const KUNCI_CP = 'siaran-cp';
@@ -319,7 +319,7 @@ const lg = layar.getContext('2d'), tvTex = new THREE.CanvasTexture(layar);
 tvTex.magFilter = THREE.NearestFilter;
 for (const [x, z, r] of [[-28.45, W(3), 1], [28.45, W(15), -1], [W(7), 28.45, 2], [W(13), -28.45, 0]]) {
     const tv = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8), new THREE.MeshBasicMaterial({ map: tvTex }));
-    tv.position.set(x, 2, z); tv.rotation.y = r * Math.PI / 2; scene.add(tv);
+    tv.position.set(x, 2, z); tv.rotation.y = r * Math.PI / 2; lampuPlafon.add(tv);
 }
 function gambarTV(t) {
     for (let i = 0; i < 1728; i += 2) {
@@ -439,6 +439,20 @@ function tampilkanKaget() {
     kamKaget.aspect = cam.aspect; kamKaget.rotation.z = (Math.random() - .5) * getar; kamKaget.updateProjectionMatrix();
     renderer.render(panggung, kamKaget);
     induk.add(pelaku); pelaku.position.copy(asli); pelaku.rotation.set(0, putar, 0); pelaku.visible = tampak;
+}
+// siapkan shader dan tekstur hantu (di peta dan di layar jumpscare) sekali tiap peta / model selesai dimuat
+let sudahHangat = '';
+function hangatkan() {
+    const siap = hantu.filter(h => h.userData.badan), tanda = `${st.benih}:${siap.length}`;
+    if (tanda === sudahHangat) return;
+    sudahHangat = tanda;
+    renderer.compile(scene, cam);
+    for (const h of siap) {
+        const induk = h.parent, tampak = h.visible;
+        panggung.add(h); h.visible = true; renderer.compile(panggung, kamKaget);
+        h.traverse(o => { for (const m of [o.material].flat()) if (m?.map) renderer.initTexture(m.map); });
+        induk.add(h); h.visible = tampak;
+    }
 }
 function kaget(h, lama = .6) {
     if (scare > 0 || st.menang || !h.userData.badan) return;
@@ -1092,8 +1106,10 @@ renderer.setAnimationLoop(() => {
         if (vy || udara) { vy -= 11 * dt; udara = Math.max(0, udara + vy * dt); if (!udara) { vy = 0; bunyiJatuh = waktu + .5; } }
         if (!diKolam) p.y = tinggiMata + udara;
         else { // di kolam: tombol lompat/Spasi = berenang naik, jongkok/C = menyelam
-            if (udara) p.y = dn.kolam().lantai(p.x, p.z) + dasarMata;
-            dn.kolam().gerak(p, v.x, v.z, keys.Space || vy > 0, jongkok, dasarMata, dt);
+            p.y -= lompatLalu;
+            const dalam = dn.kolam().gerak(p, v.x, v.z, keys.Space || vy > 0, jongkok, tinggiMata, dt);
+            if (dalam) udara = vy = 0;
+            p.y += lompatLalu = udara;
         }
         }
         const p = cam.position;
@@ -1140,6 +1156,7 @@ renderer.setAnimationLoop(() => {
     senter.intensity = waktu < padamSampai ? 0 : Math.random() < takut * .25 ? 3 : 40;
     redup.intensity = waktu < padamSampai ? .02 : .26;
     dn.update(dt, peran !== 'guest');
+    hangatkan();
     musik.volume = Math.max(0, 1 - takut * 1.6) * redam * VOLUME_GAME; // hening saat ia dekat
     suasana(dt, takut);
     if (main && !st.menang && !cs.aktif) teror(dt);
@@ -1155,7 +1172,8 @@ renderer.setAnimationLoop(() => {
     neon.color.setHex(Math.random() < .03 + takut * .3 ? 0x151408 : 0x8a8550);
     const dekatBenda = posKaset.some((q, i) => st.ambil[i] === false && jarak(q, cam.position) < 2) || (!st.kunci && jarak(panel, cam.position) < 2.5) || jarak(posTV, cam.position) < 2.2;
     $('cross').style.color = dekatBenda ? '#ffd23f' : '#fff9';
-    kaset.forEach((k, i) => { k.visible = st.ambil[i] === false; k.rotation.y += dt; });
+    // lampu kaset diredupkan, bukan disembunyikan: jumlah lampu berubah = semua shader dikompilasi ulang (macet)
+    kaset.forEach((k, i) => { const ada = st.ambil[i] === false; for (const c of k.children) if (c.isLight) c.intensity = ada ? 1.5 : 0; else c.visible = ada; k.rotation.y += dt; });
     daun.position.y = THREE.MathUtils.damp(daun.position.y, st.buka ? 2.7 : 0, 3, dt);
     lampu.material.color.set(st.kunci ? 0x33ff66 : 0xff2222);
     lantai.forEach(l => l.material.emissive.set(st.kunci ? 0x223388 : 0));
