@@ -1,7 +1,8 @@
-import { buatKolam } from './kolam.js?v=15';
+import { buatKolam } from './kolam.js?v=16';
 // Level 2 (poolrooms) dan level 3 (desa siang/malam ala Level 94)
 export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, cam, dinding, dasar, atap, lama, redup, notif, kirim }) {
     const grup = new THREE.Group(); scene.add(grup);
+    const HP = matchMedia('(pointer: coarse)').matches;
     const L = (color, map = null, o = {}) => new THREE.MeshLambertMaterial({ color, map, side: 2, ...o });
     const ada = (geo, mat, x, y, z, induk = grup) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); induk.add(m); return m; };
     const K = (w, h, d) => new THREE.BoxGeometry(w, h, d), Sl = (r, h, n = 12, buka = false) => new THREE.CylinderGeometry(r, r, h, n, 1, buka);
@@ -12,14 +13,14 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
     const asli = [dinding.map, dasar.material.map, atap.material.map], langit = scene.fog.color.clone(), sinar = redup.color.clone();
     let kolam, peta2, rumahKolam, tuas = [], tv, ember, tanaman, daun, malamLalu = false;
     const dekat = (a, r = 2) => a && Math.hypot(a.x - cam.position.x, a.z - cam.position.z) < r;
-    const denah = document.createElement('canvas'); denah.width = denah.height = 352;
-    denah.style.cssText = 'position:fixed;left:10px;top:64px;width:110px;height:110px;opacity:.8;pointer-events:none;z-index:2';
     const kabutAsli = scene.fog, latarAsli = scene.background, hemi = [redup.color.clone(), redup.groundColor.clone()], kabutKolam = new THREE.Fog(0xcfe3e0, 12, 60);
     const kering = () => st().level !== 2 || st().tuas?.every(Boolean);
 
     function bangun(level, acakSel, keluar, posTV) {
+        kolam?.tutup(); kolam = null;
+        grup.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
         grup.clear(); tuas = []; ember = tanaman = null; malamLalu = false;
-        dinding.map = asli[0]; kolam?.suara(false);
+        dinding.map = asli[0];
         scene.fog = kabutAsli; scene.background = latarAsli; redup.groundColor.copy(hemi[1]); renderer.toneMapping = THREE.NoToneMapping; cam.far = 60; cam.updateProjectionMatrix();
         dasar.material.map = level === 3 ? rumput : asli[1]; dasar.visible = level !== 2;
         atap.visible = level === 1;
@@ -27,7 +28,7 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
         scene.fog.color.copy(langit); scene.fog.density = .148; redup.color.copy(sinar);
         if (level === 2) {
             const wadah = new THREE.Group(); grup.add(wadah);
-            kolam = buatKolam(THREE, wadah, denah); peta2 = kolam.bangun(st().benih);
+            kolam = buatKolam(THREE, wadah, HP); peta2 = kolam.bangun(st().benih);
             scene.fog = kabutKolam; scene.background = kabutKolam.color; cam.far = 100; cam.updateProjectionMatrix();
             renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
             for (let i = 0; i < 3; i++) {
@@ -38,17 +39,21 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
             }
         }
         if (level === 3) {
-            const dindingRumah = L(0xffffff, papan), genteng = L(0x7a3228), pagar = L(0xf4f4ee);
+            const dindingRumah = L(0xffffff, papan, HP ? { emissive: 0x17120a } : {}), genteng = L(0x7a3228), pagar = L(0xf4f4ee);
             for (let z0 = 4; z0 < 30; z0 += 6) for (let x0 = 4; x0 < 30; x0 += 6) {
                 const c = sel(x0 + 1, z0 + 1);
                 for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++)
                     if (peta[z0 + dz][x0 + dx] === 1) { const p = sel(x0 + dx, z0 + dz); ada(K(S, 3.2, S), dindingRumah, p.x, 1.6, p.z); }
                 ada(K(3 * S, .1, 3 * S), genteng, c.x, 3.25, c.z);
                 ada(new THREE.ConeGeometry(2.25 * S, 3, 4), genteng, c.x, 4.8, c.z).rotation.y = Math.PI / 4;
-                const l = new THREE.PointLight(0xffd28a, 6, 6); l.position.set(c.x, 2.6, c.z); grup.add(l);
+                if (!HP) { const l = new THREE.PointLight(0xffd28a, 6, 6); l.position.set(c.x, 2.6, c.z); grup.add(l); } // 25 lampu terlalu berat di HP
             }
             const tepi = sel(34, 34).x - S / 2;
-            for (let a = -tepi; a <= tepi; a += .8) for (const s of [-tepi, tepi]) { ada(K(.3, 1.3, .08), pagar, a, .65, s); ada(K(.08, 1.3, .3), pagar, s, .65, a); }
+            // pagar: 2 instanced mesh, bukan ratusan mesh terpisah
+            const jumlah = (Math.floor(2 * tepi / .8) + 1) * 2, m4 = new THREE.Matrix4();
+            const pagarX = new THREE.InstancedMesh(K(.3, 1.3, .08), pagar, jumlah), pagarZ = new THREE.InstancedMesh(K(.08, 1.3, .3), pagar, jumlah);
+            for (let a = -tepi, n = 0; a <= tepi; a += .8) for (const s of [-tepi, tepi]) { pagarX.setMatrixAt(n, m4.makeTranslation(a, .65, s)); pagarZ.setMatrixAt(n++, m4.makeTranslation(s, .65, a)); }
+            grup.add(pagarX, pagarZ);
             for (const [x, z] of [[-62, -40], [58, -55], [50, 62]]) { // menara air di bukit
                 ada(new THREE.SphereGeometry(14, 10, 6), L(0x4f7a32), x, -6, z);
                 ada(Sl(.5, 9, 6), pagar, x, 12, z); ada(Sl(2.2, 2.6), pagar, x, 17, z);
@@ -65,6 +70,8 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
             tuas.forEach((t, i) => { if (s.tuas?.[i]) { t.roda.rotation.z += dt; t.roda.material.color.set(0x2fbf4a); t.roda.material.emissive.set(0x104010); } });
             const k = kolam.update(cam, performance.now(), dt); kolam.suara(true);
             kabutKolam.color.setHex(k.warna); kabutKolam.near = k.dekat; kabutKolam.far = k.jauh;
+            // kamera tidak perlu menggambar melewati batas kabut
+            const far = HP ? k.jauh + 4 : 100; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); }
             redup.color.set(0xf4fffb); redup.groundColor.set(0x3f7f86); redup.intensity = .6;
         } else redup.color.copy(hemi[0]);
         if (s.level === 3) {
