@@ -86,6 +86,10 @@ body.main.multi #chat{display:block}body.kunci #chat{display:none}
 .slot{min-width:30px;border-width:1px;border-top-width:3px;padding:0 3px;line-height:1}
 #back{top:calc(6px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));font-size:13px;padding:2px 4px}
 #vhs::after{animation:none}}
+.pilihLevel{display:flex;gap:8px;align-items:center;padding-left:30px}
+.pilihLevel select{flex:1;font:inherit;color:inherit;background:#000;border:0;border-bottom:2px solid #e8e4cf55;padding:4px}
+#chat:is(:hover,:focus-visible),#mic:is(:hover,:focus-visible),#atur:is(:hover,:focus-visible){background:#e8e4cf}
+body.admin #mic{display:none!important}body.admin #chat{right:auto;left:20px;top:auto;bottom:170px}
 </style></head><body>
 <div id="notif" role="status" hidden></div><div id="dialog" role="alertdialog" hidden><p id="teksDialog"></p><button id="tutupDialog">Oke</button></div><button id="chat">Chat</button><div id="log" aria-live="polite"></div><form id="formChat" hidden><input id="pesanChat" maxlength="80" placeholder="ketik pesan" aria-label="Pesan chat" autocomplete="off" enterkeyhint="send"><button>Kirim</button></form><div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
 <button id="ganti">Ganti pemain</button><button id="use">Ambil</button><button id="jongkok">Jongkok</button>
@@ -94,10 +98,11 @@ body.main.multi #chat{display:block}body.kunci #chat{display:none}
 <div id="menu"><h1>SIARAN<br>03:00</h1>
 <p>Temukan semua kaset, putar di TV, buka pintunya. Jangan bersuara terlalu keras.</p>
 <nav><input id="nick" placeholder="nickname kamu" maxlength="12" aria-label="Nickname" autocomplete="off"><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4)</button>
+<label class="pilihLevel">Level room <select id="level"><option value="0">Lanjut checkpoint</option><option value="1">Level 1 (baru)</option><option value="2">Level 2 (baru)</option><option value="3">Level 3 (baru)</option></select></label>
 <span class="gabung"><input id="code" placeholder="kode room" size="9" maxlength="4" aria-label="Kode room"><button id="join">Gabung</button></span>
 <button id="batal" hidden>Batalkan room</button>
-<button id="reset">Hapus checkpoint</button></nav><div id="msg" role="status"></div><p style="font-size:.8em;opacity:.6">Admin situs dapat memantau room multiplayer.</p>
+<button id="reset">Hapus checkpoint</button></nav><div id="msg" role="status"></div><p style="font-size:.8em;opacity:.6">Admin situs dapat memantau room multiplayer, mendengar voice chat, dan ikut chat.</p>
 <details><summary>Cara main</summary><dl><dt>WASD, mouse</dt><dd>jalan dan melihat</dd><dt>Klik / E</dt><dd>ambil atau pakai</dd><dt>Shift, C, Spasi</dt><dd>lari, jongkok, lompat</dd><dt>Enter / T</dt><dd>chat (multiplayer)</dd><dt>V, Esc</dt><dd>mic, lepas mouse</dd><dt>Di HP</dt><dd>geser kiri untuk jalan, kanan untuk melihat</dd></dl></details>
 <p class="awas">Pakai headphone. Ada jumpscare dan layar berkedip.</p>
 <small>Model: "PSX Horror Entity" oleh puck_psx, "PSX Horror Creature" oleh RunBun Studios, "Smily horror monster" oleh Bento (CC BY 4.0); "Destare PSX Analog Horror" oleh Stare (CC BY-ND 4.0). Pemain: "Wiz - Konosuba" oleh Glayer3d (CC BY-NC 4.0), "Character_Male_GreenJacket" oleh Wardster, "Asian Girl PS1/PS2 Character" oleh McPato (CC BY 4.0). Sumber: Sketchfab.</small></div>
-<script type="module" src="game.js?v=16"></script><div style="position:fixed;right:4px;bottom:2px;font-size:9px;opacity:.55;color:#fff;pointer-events:none;z-index:2">Poolrooms: That one larry (Sketchfab), CC BY 4.0</div></body></html>
+<script type="module" src="game.js?v=17"></script><div style="position:fixed;right:4px;bottom:2px;font-size:9px;opacity:.55;color:#fff;pointer-events:none;z-index:2">Poolrooms: That one larry (Sketchfab), CC BY 4.0</div></body></html>

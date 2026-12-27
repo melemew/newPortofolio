@@ -3,7 +3,7 @@ import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { rangka, ukur } from './rig.js';
 import { buatCutscene } from './cutscene.js?v=12';
-import { laporRoom, panelAdmin } from './admin.js?v=15';
+import { laporRoom, panelAdmin, HUB } from './admin.js?v=17';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
 
 const $ = id => document.getElementById(id);
@@ -808,7 +808,7 @@ function sambung(c) { // sisi tamu
         if (c !== conn) return;
         hostTerakhir = Date.now();
         if (d.hb) { if (d.jeda && !hostJeda) notif('Host sedang membuka aplikasi lain. Menunggu…'); hostJeda = !!d.jeda; return; }
-        if (d.st) { if (d.s <= urutTerima) return; urutTerima = d.s; } // buang keadaan lama yang datang terlambat
+        if (d.st) { if (d.s <= urutTerima) return; urutTerima = d.s; sesiAdmin = d.adm || 0; } // buang keadaan lama yang datang terlambat
         if (d.penuh) return keMenu('Room penuh (maks. 4 pemain).');
         if (d.no !== undefined) { nomor = d.no; aku = d.k; if (!main) keTitikAwal(); }
         if (d.st) terapkan(d);
@@ -823,7 +823,7 @@ function keluarkan(c) {
     notif(`${c.nama || 'Pemain'} terputus. Bisa masuk lagi dengan kode ${kodeRoom}.`);
 }
 const posisiHantu = () => hantu.map((h, i) => [h.position.x, h.position.z, h.rotation.y, h.visible, otak[i].kejar]);
-const keadaan = untuk => ({ st, h: posisiHantu(), pemain: [...(posKu ? [['host', posKu]] : []), ...[...teman].filter(([id]) => id !== untuk)] });
+const keadaan = untuk => ({ adm: lapor.sesi(), st, h: posisiHantu(), pemain: [...(posKu ? [['host', posKu]] : []), ...[...teman].filter(([id]) => id !== untuk)] });
 function terima(c) {
     const m = c.metadata || {}; // diisi tamu yang menyambung ulang
     for (const t of [...tamu.values()]) // sambungan lama dari tamu yang sama jangan memakan slot
@@ -849,6 +849,7 @@ const idRoom = () => 'siaran0302-' + kodeRoom;
 const UID = Math.random().toString(36).slice(2, 10); // penanda tamu saat mencoba menyambung berkali-kali
 const BATAS_PUTUS = 30000, BATAS_JEDA = 180000; // diam 30 dtk = putus; sedang di aplikasi lain = tunggu 3 menit
 let urutKirim = 0, urutTerima = 0, hostJeda = false;
+let adminPanel = null; // panel admin, hanya ada di game.html#admin
 const lancar = c => c.open && !(c.dataChannel?.bufferedAmount > 65536); // jangan menumpuk antrean di jaringan lambat
 const ingatRoom = () => { try { localStorage.setItem('siaran-room', kodeRoom); } catch {} };
 try { $('code').value = localStorage.getItem('siaran-room') || ''; } catch {}
@@ -911,6 +912,19 @@ function putusDariHost() {
     notif('Koneksi ke host terputus. Menyambung ulang…');
     const s = sesi; setTimeout(() => s === sesi && sambungTamu(1, true), 1000);
 }
+// ! admin yang memantau: tiap pemain diberi tahu, lalu mengirim mic-nya (satu arah) ke admin
+let sesiAdmin = 0, sadap = null;
+function aturSadap() {
+    const sesiKini = peran === 'host' ? lapor.sesi() : peran === 'guest' && conn?.open ? sesiAdmin : 0;
+    if (sadap && (sadap.sesi !== sesiKini || sadap.peer !== peer)) { sadap.call.close(); sadap = null; }
+    if (!sesiKini || sadap || !aliranKu || !peer?.open) return;
+    const call = peer.call(HUB, aliranKu); if (!call) return;
+    sadap = { call, sesi: sesiKini, peer };
+    const lepas = () => { if (sadap?.call === call) sadap = null; };
+    call.on('close', lepas); call.on('error', lepas);
+    notif('Admin sedang memantau room ini dan bisa mendengar suaramu.');
+}
+setInterval(aturSadap, 1000);
 // detak jantung terpisah dari loop gambar: tetap terkirim saat layar tidak digambar (pindah aplikasi, memuat level)
 function kirimDetak() {
     const d = { hb: 1, jeda: document.hidden };
@@ -936,16 +950,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { se
 addEventListener('online', pulihkan);
 addEventListener('pagehide', e => { if (!e.persisted) peer?.destroy(); });
 // ! chat teks. Tamu mengirim ke host, host meneruskan ke semua
-function tampilChat({ n, t, m }) {
+function tampilChat({ n, t, m, a }) {
     const baris = document.createElement('div');
-    baris.textContent = `${bersih(n) || 'Pemain'}${m ? ' (gugur)' : ''}: ${String(t).slice(0, 80)}`; // textContent: aman dari HTML
+    baris.textContent = `${a ? '★ ADMIN' : bersih(n) || 'Pemain'}${m ? ' (gugur)' : ''}: ${String(t).slice(0, 80)}`; // textContent: aman dari HTML
     $('log').append(baris);
     while ($('log').children.length > 5) $('log').firstChild.remove();
     setTimeout(() => baris.remove(), 9000);
 }
-function sebarChat(n, m, t) {
-    const chat = { n, m: !!m, t: String(t).slice(0, 80) };
+function sebarChat(n, m, t, a = false) {
+    const chat = { n, m: !!m, t: String(t).slice(0, 80), a };
     for (const c of tamu.values()) if (c.open) c.send({ chat });
+    if (lapor.menonton()) lapor.kirim({ chat });
     tampilChat(chat);
 }
 function bukaChat() {
@@ -959,7 +974,8 @@ $('formChat').onsubmit = e => {
     e.preventDefault();
     const t = $('pesanChat').value.trim();
     if (t) {
-        if (peran === 'host') sebarChat(nick, gugur, t);
+        if (modeAdmin === 'tonton') { if (!adminPanel.kirimChat(t)) notif('Pilih room dulu untuk ikut chat.'); }
+        else if (peran === 'host') sebarChat(nick, gugur, t);
         else if (conn?.open) conn.send({ c: t });
         else notif('Belum tersambung, pesan tidak terkirim.');
     }
@@ -976,7 +992,7 @@ $('solo').onclick = () => { muatCp(); suara(); mulai(); siapMic(); };
 let sesi = 0; // naik tiap dibatalkan, supaya proses yang masih menunggu mic ikut berhenti
 const stopMic = () => { aliranKu?.getTracks().forEach(t => t.stop()); aliranKu = meter = null; micAktif = true; };
 function kunciMenu(label) {
-    ['solo', 'host', 'join'].forEach(n => $(n).disabled = true);
+    ['solo', 'host', 'join', 'level'].forEach(n => $(n).disabled = true);
     $('batal').textContent = label; $('batal').hidden = false;
 }
 $('batal').onclick = () => {
@@ -984,11 +1000,12 @@ $('batal').onclick = () => {
     tamu.clear(); tutupPeer(); menyambung = false; $('log').textContent = '';
     [...teman.keys()].forEach(hapus);
     stopMic(); peran = 'solo'; nomor = 0; info = ''; aku = urutan[0];
-    ['solo', 'host', 'join'].forEach(n => $(n).disabled = false);
+    ['solo', 'host', 'join', 'level'].forEach(n => $(n).disabled = false);
     $('batal').hidden = true; $('msg').textContent = 'Dibatalkan.';
 };
 $('host').onclick = async () => {
-    kunciMenu('Batalkan room'); muatCp(); suara(); peran = 'host';
+    const pilihan = +$('level').value; // 0 = lanjut dari checkpoint
+    kunciMenu('Batalkan room'); muatCp(); if (pilihan) ulang(pilihan, 'pilih'); suara(); peran = 'host';
     const s = sesi; await siapMic();
     if (s !== sesi) return stopMic();
     kodeRoom = Math.random().toString(36).slice(2, 6); ingatRoom();
@@ -1042,7 +1059,7 @@ function buatKarakter(k) {
 let gagalModel = '', aksiKu = { n: 0, j: '' };
 
 // ! nickname (dibersihkan karena nama teman ikut masuk ke innerHTML)
-const bersih = s => String(s ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, 12);
+const bersih = s => String(s ?? '').replace(/[<>&"'`★]/g, '').trim().slice(0, 12);
 let nick = '';
 try { nick = bersih(localStorage.getItem('siaran-nick')); } catch {}
 function labelNama() {
@@ -1181,7 +1198,7 @@ renderer.setAnimationLoop(() => {
             const h = posisiHantu(); posKu = me;
             if (lapor.menonton()) lapor.kirim({ st, h, pemain: [['host', me], ...teman] });
             urutKirim++;
-            for (const [id, c] of tamu) if (lancar(c)) c.send({ s: urutKirim, st, h, pemain: [['host', me], ...[...teman].filter(([lain]) => lain !== id)] });
+            for (const [id, c] of tamu) if (lancar(c)) c.send({ s: urutKirim, adm: lapor.sesi(), st, h, pemain: [['host', me], ...[...teman].filter(([lain]) => lain !== id)] });
         }
     }
     let ancam = 99;
@@ -1268,7 +1285,7 @@ renderer.setAnimationLoop(() => {
     const tugas = penonton ? `Admin: ${ditonton ? 'menonton ' + ditonton : 'terbang bebas'}` : gugur && !st.menang ? `Kamu tertangkap. Menonton ${ditonton || '…'}` : st.menang ? 'Siaran berakhir. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : st.pasang ? 'Susun kodenya, masukkan di panel hijau.' : st.ambil.every(Boolean) ? 'Cari TV, pasang semua kaset.' : `Cari ${st.ambil.length} kaset rekaman.`;
     const jam = `03:${String(st.t / 60 | 0).padStart(2, '0')}:${String(st.t % 60 | 0).padStart(2, '0')}`;
     const baris = (nama, v) => `<span class="${v ? 'bicara' : ''}">${v ? '◀)) ' : ''}${nama}</span>`;
-    const daftar = peran === 'solo' ? '' : baris(nick || 'Kamu', micAktif && waktu < bicaraSampai) + [...teman.values()].map((t, i) => baris(`${bersih(t.n) || `Teman ${i + 1}`}, ${t.m ? 'gugur' : `${Math.round(jarak(t, cam.position))} m`}`, t.v && (gugur || !t.m))).join('');
+    const daftar = peran === 'solo' ? '' : (penonton ? '' : baris(nick || 'Kamu', micAktif && waktu < bicaraSampai)) + [...teman.values()].map((t, i) => baris(`${bersih(t.n) || `Teman ${i + 1}`}, ${t.m ? 'gugur' : `${Math.round(jarak(t, cam.position))} m`}`, t.v && (gugur || !t.m))).join('');
     const warta = st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : '';
     const hud = `<div class="tugas">${tugas}<small>${dn.tugas()}</small><span class="kaset">${slot}</span><small>Level ${st.level} dari 3. Kesempatan: ${st.nyawa ?? 2}. ${peran === 'solo' ? '' : `Room: ${kodeRoom}.`} ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
     if (hud !== hudLama) $('hud').innerHTML = hudLama = hud; // tulis DOM hanya kalau berubah
@@ -1286,16 +1303,17 @@ renderer.setAnimationLoop(() => {
 });
 
 // ! admin (lihat admin.js). Room hanya melapor setelah admin membuktikan kuncinya
-const lapor = laporRoom({ aktif: () => peran === 'host', info: () => ({ kode: kodeRoom, level: st.level, pemain: [nick || 'Host', ...[...teman.values()].map(t => bersih(t.n) || 'Pemain')] }) });
+const lapor = laporRoom({ aktif: () => peran === 'host', chat: t => sebarChat('', false, t, true), info: () => ({ kode: kodeRoom, level: st.level, suara: [peer?.id, ...tamu.keys()], pemain: [nick || 'Host', ...[...teman.values()].map(t => bersih(t.n) || 'Pemain')] }) });
 function masukAdmin(mode) {
     if (modeAdmin === null) { $('batal').onclick(); $('msg').textContent = ''; }
-    modeAdmin = mode; [...teman.keys()].forEach(hapus);
+    modeAdmin = mode; [...teman.keys()].forEach(hapus); document.body.classList.add('admin');
     gugur = false; tonton = 0; ikuti = mode === 'tonton'; document.body.classList.remove('spek');
     main = true; $('menu').hidden = true; document.body.classList.add('main');
     hantu.forEach(h => h.visible = false); cobaKu = -1; dibangun = 0; suara();
 }
-if (location.hash === '#admin') panelAdmin({
+if (location.hash === '#admin') adminPanel = panelAdmin({
     tonton: () => { masukAdmin('tonton'); peran = 'guest'; },
+    chat: c => tampilChat(c),
     data: d => {
         if (modeAdmin !== 'tonton') return;
         const baru = st.benih !== d.st.benih; st = d.st;
