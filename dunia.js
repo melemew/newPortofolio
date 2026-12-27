@@ -1,5 +1,6 @@
+import { buatKolam } from './kolam.js?v=12';
 // Level 2 (poolrooms) dan level 3 (desa siang/malam ala Level 94)
-export function buatDunia({ THREE, scene, gambar, sel, S, peta, st, cam, dinding, dasar, atap, lama, redup, notif, kirim }) {
+export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, cam, dinding, dasar, atap, lama, redup, notif, kirim }) {
     const grup = new THREE.Group(); scene.add(grup);
     const L = (color, map = null, o = {}) => new THREE.MeshLambertMaterial({ color, map, side: 2, ...o });
     const ada = (geo, mat, x, y, z, induk = grup) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); induk.add(m); return m; };
@@ -9,37 +10,32 @@ export function buatDunia({ THREE, scene, gambar, sel, S, peta, st, cam, dinding
     const rumput = gambar(g => { g.fillStyle = '#4f7a32'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { g.fillStyle = i % 2 ? '#6b9a40' : '#3b5f27'; g.fillRect(Math.random() * 128, Math.random() * 128, 1, 4); } }, 40);
     const papan = gambar(g => { g.fillStyle = '#e8dcb4'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff8e4'; g.fillRect(34, 34, 60, 52); g.fillStyle = '#222'; for (const x of [40, 68]) for (const y of [40, 63]) g.fillRect(x, y, 20, 18); g.fillStyle = '#fff8e4'; for (const x of [49, 77]) g.fillRect(x, 34, 2, 52); });
     const asli = [dinding.map, dasar.material.map, atap.material.map], langit = scene.fog.color.clone(), sinar = redup.color.clone();
-    let air, tuas = [], pipa = [], tv, ember, tanaman, daun, malamLalu = false;
+    let kolam, peta2, rumahKolam, tuas = [], tv, ember, tanaman, daun, malamLalu = false;
     const dekat = (a, r = 2) => a && Math.hypot(a.x - cam.position.x, a.z - cam.position.z) < r;
+    const denah = document.createElement('canvas'); denah.width = denah.height = 352;
+    denah.style.cssText = 'position:fixed;left:10px;top:64px;width:110px;height:110px;opacity:.8;pointer-events:none;z-index:2'; denah.hidden = true; document.body.appendChild(denah);
+    const kabutAsli = scene.fog, latarAsli = scene.background, hemi = [redup.color.clone(), redup.groundColor.clone()], kabutKolam = new THREE.Fog(0xcfe3e0, 12, 60);
     const kering = () => st().level !== 2 || st().tuas?.every(Boolean);
 
     function bangun(level, acakSel, keluar, posTV) {
-        grup.clear(); tuas = []; pipa = []; air = ember = tanaman = null; malamLalu = false;
-        dinding.map = level === 2 ? ubinDinding : asli[0];
-        dasar.material.map = [asli[1], ubinLantai, rumput][level - 1];
-        atap.material.map = level === 2 ? ubinLantai : asli[2]; atap.visible = level < 3;
+        grup.clear(); tuas = []; ember = tanaman = null; malamLalu = false;
+        dinding.map = asli[0]; kolam?.suara(false); denah.hidden = true;
+        scene.fog = kabutAsli; scene.background = latarAsli; redup.groundColor.copy(hemi[1]); renderer.toneMapping = THREE.NoToneMapping; cam.far = 60; cam.updateProjectionMatrix();
+        dasar.material.map = level === 3 ? rumput : asli[1]; dasar.visible = level !== 2;
+        atap.visible = level === 1;
         for (const m of [dinding, dasar.material, atap.material]) m.needsUpdate = true;
         scene.fog.color.copy(langit); scene.fog.density = .148; redup.color.copy(sinar);
         if (level === 2) {
-            air = ada(new THREE.PlaneGeometry(35 * S, 35 * S), L(0x2fc4b2, null, { transparent: true, opacity: .68, depthWrite: false }), 0, st().tuas?.every(Boolean) ? .08 : 1.3, 0);
-            air.rotation.x = -Math.PI / 2;
+            const wadah = new THREE.Group(); grup.add(wadah);
+            kolam = buatKolam(THREE, wadah, denah); peta2 = kolam.bangun(st().benih); denah.hidden = false;
+            scene.fog = kabutKolam; scene.background = kabutKolam.color; cam.far = 100; cam.updateProjectionMatrix();
+            renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
             for (let i = 0; i < 3; i++) {
-                const p = acakSel(), g = new THREE.Group(); g.position.copy(p); grup.add(g);
+                const p = new THREE.Vector3(), g = new THREE.Group(); g.position.copy(p); grup.add(g);
                 ada(Sl(.12, 1.7), L(0x8a9296), 0, .85, 0, g);
                 const roda = ada(new THREE.TorusGeometry(.32, .07, 6, 16), L(0xd02828, null, { emissive: 0x500000 }), 0, 1.75, 0, g); roda.rotation.x = Math.PI / 2;
-                tuas.push({ p, roda });
+                tuas.push({ p, roda, g });
             }
-            for (let i = 0; i < 7; i++) {
-                const p = acakSel(), m = ada(Sl(1.05, 2.6, 14, true), L(0x6f8f86), p.x, 1, p.z); m.rotation.z = Math.PI / 2; pipa.push(p);
-            }
-            // pilar dan lengkungan bundar
-            const putih = L(0xffffff, ubinDinding), busur = new THREE.TorusGeometry(1.55, .28, 8, 20, Math.PI);
-            peta.forEach((b, z) => b.forEach((v, x) => {
-                if (v || (x < 3 && z < 3)) return;
-                const p = sel(x, z);
-                if (x % 2 === 0 && z % 2 === 0) ada(Sl(.32, 3.2), putih, p.x, 1.6, p.z);
-                else if ((x * 3 + z) % 5 === 0) ada(busur, putih, p.x, 1.55, p.z).rotation.y = peta[z][x - 1] ? 0 : Math.PI / 2;
-            }));
         }
         if (level === 3) {
             const dindingRumah = L(0xffffff, papan), genteng = L(0x7a3228), pagar = L(0xf4f4ee);
@@ -65,11 +61,12 @@ export function buatDunia({ THREE, scene, gambar, sel, S, peta, st, cam, dinding
     }
     function update(dt, host) {
         const s = st();
-        if (s.level === 2 && air) {
-            air.position.y = THREE.MathUtils.damp(air.position.y, kering() ? .08 : 1.3, 1, dt) + Math.sin(s.t * 2) * .002;
-            tuas.forEach((t, i) => { if (s.tuas[i]) { t.roda.rotation.z += dt; t.roda.material.color.set(0x2fbf4a); t.roda.material.emissive.set(0x104010); } });
-            scene.fog.color.set(0x9fb8a8); scene.fog.density = .06; redup.color.set(0xf4ffe8); redup.intensity = 1.3;
-        }
+        if (s.level === 2 && kolam) {
+            tuas.forEach((t, i) => { if (s.tuas?.[i]) { t.roda.rotation.z += dt; t.roda.material.color.set(0x2fbf4a); t.roda.material.emissive.set(0x104010); } });
+            const k = kolam.update(cam, performance.now(), dt); kolam.suara(true);
+            kabutKolam.color.setHex(k.warna); kabutKolam.near = k.dekat; kabutKolam.far = k.jauh;
+            redup.color.set(0xf4fffb); redup.groundColor.set(0x3f7f86); redup.intensity = .6;
+        } else redup.color.copy(hemi[0]);
         if (s.level === 3) {
             if (host && s.t > s.ganti) { s.malam = !s.malam; s.ganti = s.t + (s.malam ? 20 + Math.random() * 20 : 30 + Math.random() * 35); }
             if (!!s.malam !== malamLalu) { malamLalu = !!s.malam; notif(malamLalu ? 'Malam. Mereka tahu kamu di mana. Masuk ke rumah!' : 'Pagi. Aman untuk bekerja.'); }
@@ -79,9 +76,8 @@ export function buatDunia({ THREE, scene, gambar, sel, S, peta, st, cam, dinding
             if (daun && s.siram) daun.material.color.set(0x35b040);
         }
     }
-    // aman: jongkok di pipa (level 2) atau berada di dalam rumah (level 3)
-    const aman = o => st().level === 2 ? !!o.j && pipa.some(p => Math.hypot(p.x - o.x, p.z - o.z) < 1.2)
-        : st().level === 3 && peta[Math.round(o.z / S) + 17]?.[Math.round(o.x / S) + 17] === 2;
+    // aman: berada di dalam rumah (level 3)
+    const aman = o => st().level === 3 && peta[Math.round(o.z / S) + 17]?.[Math.round(o.x / S) + 17] === 2;
     function pakai() {
         const s = st(), i = tuas.findIndex((t, i) => !s.tuas[i] && dekat(t.p));
         if (s.level === 2 && i >= 0) return kirim({ tuas: i }), true;
@@ -101,9 +97,9 @@ export function buatDunia({ THREE, scene, gambar, sel, S, peta, st, cam, dinding
     const beres = () => kering() && (st().level !== 3 || st().siram);
     const tugas = () => {
         const s = st();
-        if (s.level === 2 && !kering()) return `Putar tuas air ${s.tuas.filter(Boolean).length}/3. Sembunyi: jongkok di pipa.`;
+        if (s.level === 2 && !kering()) return `Putar tuas air ${s.tuas.filter(Boolean).length}/3.`;
         if (s.level === 3) return `${s.malam ? 'MALAM, masuk rumah!' : 'Pagi.'} TV ${s.tvOk ? 'beres' : 'rusak'}, tanaman ${s.siram ? 'segar' : s.air ? 'siap disiram' : 'layu'}.`;
         return '';
     };
-    return { titik: () => ({ tuas, pipa, tv, tanaman }), bangun, update, aman, pakai, aksi, beres, kering, tugas };
+    return { titik: () => ({ tuas, tv, tanaman }), kolam: () => kolam, data: () => peta2, bangun, update, aman, pakai, aksi, beres, kering, tugas };
 }

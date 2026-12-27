@@ -1,8 +1,9 @@
-import { buatDunia } from './dunia.js';
+import { buatDunia } from './dunia.js?v=12';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { rangka, ukur } from './rig.js';
-import { buatCutscene } from './cutscene.js';
+import { buatCutscene } from './cutscene.js?v=12';
+import { laporRoom, panelAdmin } from './admin.js?v=14';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
 
 const $ = id => document.getElementById(id);
@@ -68,21 +69,22 @@ const karpet = gambar(g => { g.fillStyle = '#6e6238'; g.fillRect(0, 0, 128, 128)
 const plafon = gambar(g => { g.fillStyle = '#a8a282'; g.fillRect(0, 0, 128, 128); bintik(g, 700, '#0003'); g.fillStyle = '#3d3a2c'; for (const p of [0, 64]) { g.fillRect(p, 0, 2, 128); g.fillRect(0, p, 128, 2); } }, 21);
 
 // ! labirin backroom (dibangun ulang tiap mati / naik level)
-let N = 21; const S = 3, JML = l => l === 1 ? 3 : 5;
+let N = 21, S = 3; const JML = l => l === 1 ? 3 : 5;
 let benih = 1, dibangun = 0;
 const acak = () => (benih = benih * 16807 % 2147483647) / 2147483647;
 const peta = Array.from({ length: N }, () => Array(N).fill(1));
-const W = c => (c - (N - 1) / 2) * S, G = v => Math.round(v / S) + (N - 1) / 2;
+const W = c => (c - (N - 1) / 2) * S, G = v => Math.round(v / S + (N - 1) / 2);
 const sel = (x, z) => V(W(x), W(z));
-const tembok = (x, z) => ![0, 2].includes(peta[G(z)]?.[G(x)]);
+const tembok = (x, z) => ![0, 2, 3].includes(peta[G(z)]?.[G(x)]);
 const dindingMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(S, 3.2, S), new THREE.MeshLambertMaterial({ map: wallpaper }), 35 * 35);
 dindingMesh.frustumCulled = false; ps1(dindingMesh.material); scene.add(dindingMesh);
 const dasar = box(35 * S, .2, 35 * S, 0, -.1, 0, karpet);
 const atap = box(35 * S, .2, 35 * S, 0, 3.3, 0, plafon);
+const lampuPlafon = new THREE.Group(); scene.add(lampuPlafon);
 const neon = new THREE.MeshBasicMaterial({ color: 0x8a8550 });
 for (let z = 1; z < N; z += 2) for (let x = 1; x < N; x += 4) {
     const l = new THREE.Mesh(new THREE.BoxGeometry(1.4, .05, .5), neon);
-    l.position.set(W(x), 3.17, W(z)); scene.add(l);
+    l.position.set(W(x), 3.17, W(z)); lampuPlafon.add(l);
 }
 const coretan = ['JANGAN MENOLEH', 'IA TERSENYUM', '03:00', 'KELUAR?', 'IIII IIII III'].map(t => new THREE.MeshBasicMaterial({
     transparent: true, color: 0x777777,
@@ -152,22 +154,22 @@ const lampuTV = new THREE.PointLight(0x9fc4ff, 1.4, 4); lampuTV.position.set(0, 
 const rumah = [0, 1, 2, 3].map(() => V());
 function bangun() {
     benih = dibangun = st.benih;
-    N = [21, 29, 35][st.level - 1];
+    N = [21, 88, 35][st.level - 1]; S = st.level === 2 ? 4 : 3;
     peta.splice(0, peta.length, ...Array.from({ length: N }, () => Array(N).fill(1)));
     awal.copy(sel(1, 1)); keluar.copy(st.level === 3 ? sel(20, 17) : sel(N - 2, N - 2));
     gerbang.position.set(keluar.x, 0, keluar.z + 1.35); panel.set(keluar.x + 1.3, 0, keluar.z); panel.y = 0; alat.position.set(keluar.x + 1.42, 1.35, keluar.z);
     [sel(G(keluar.x) - 2, G(keluar.z)), sel(G(keluar.x), G(keluar.z) - 2)].forEach((q, i) => { plat[i].copy(q); lantai[i].position.set(q.x, .04, q.z); });
-    (function gali(x, z) {
+    if (st.level !== 2) (function gali(x, z) {
         peta[z][x] = 0;
         for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2]].sort(() => acak() - .5))
             if (peta[z + dz]?.[x + dx] === 1) { peta[z + dz / 2][x + dx / 2] = 0; gali(x + dx, z + dz); }
     })(1, 1);
-    for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) if (acak() < (st.level === 2 ? .3 : .15)) peta[z][x] = 0;
+    if (st.level !== 2) for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) if (acak() < .15) peta[z][x] = 0;
     if (st.level === 3) for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) peta[z][x] = x >= 4 && x < 31 && z >= 4 && z < 31 && (x - 4) % 6 < 3 && (z - 4) % 6 < 3 ? (((x - 4) % 6 === 1 && (z - 4) % 6 > 0) ? 2 : 1) : 0;
     hiasan.clear();
     const m4 = new THREE.Matrix4(); let n = 0;
     peta.forEach((b, z) => b.forEach((v, x) => {
-        if (v) return st.level < 3 && dindingMesh.setMatrixAt(n++, m4.makeTranslation(W(x), 1.6, W(z)));
+        if (v) return st.level === 1 && dindingMesh.setMatrixAt(n++, m4.makeTranslation(W(x), 1.6, W(z)));
         if (st.level > 1 || (x < 3 && z < 3)) return;
         if (peta[z - 1][x] && acak() < .16) benda(hiasan, new THREE.PlaneGeometry(2.6, 2.6), coretan[acak() * 5 | 0], W(x), 1.6, W(z) - 1.48);
         if (acak() < .09) { const u = .4 + acak() * .4; benda(hiasan, kotak(u, u, u), bahan(0x6b5533), W(x) + 1.1, u / 2, W(z) + 1.1).rotation.y = acak() * 3; }
@@ -176,11 +178,31 @@ function bangun() {
     dindingMesh.material.color.set(0xffffff);
     // sel acak yang jauh dari titik awal dan tidak dipakai benda lain
     const dipakai = new Set([keluar, ...plat].map(q => G(q.x) + ',' + G(q.z)));
-    const acakSel = () => {
+    let acakSel = () => {
         let x, z;
         do { x = 1 + 2 * (acak() * (N - 1) / 2 | 0); z = 1 + 2 * (acak() * (N - 1) / 2 | 0); } while (x + z < 12 || peta[z][x] || dipakai.has(x + ',' + z));
         dipakai.add(x + ',' + z); return sel(x, z);
     };
+    lampuPlafon.visible = st.level === 1;
+    if (st.level === 2) { // peta kolam: 0 = lantai, 3 = air dalam/jurang (hantu tidak lewat), 1 = tembok
+        dn.bangun(2, () => acakSel(), keluar, posTV);
+        const { cells, rooms, pil } = dn.data(), datar = (x, z) => peta[z]?.[x] === 0;
+        cells.forEach((c, i) => peta[i / N | 0][i % N] = !c ? 1 : c.wl || (c.f < -2 && !c.br) ? 3 : 0);
+        const r = rooms[0]; awal.copy(sel(r.x, r.z));
+        const bebas = [];
+        for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+            const d = Math.hypot(x - r.x, z - r.z), p = sel(x, z);
+            if (datar(x, z) && !cells[z * N + x].br && d > 3 && d < 30 && !pil.some(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 1.5)) bebas.push([x, z, d]);
+        }
+        const pintu = bebas.filter(([x, z]) => datar(x - 2, z) && datar(x - 1, z) && datar(x, z - 2) && datar(x, z - 1)).sort((a, b) => b[2] - a[2])[0] || bebas[0];
+        keluar.copy(sel(pintu[0], pintu[1]));
+        gerbang.position.set(keluar.x, 0, keluar.z + S / 2 - .15); panel.set(keluar.x + 1.3, 0, keluar.z); alat.position.set(keluar.x + 1.42, 1.35, keluar.z);
+        [sel(pintu[0] - 2, pintu[1]), sel(pintu[0], pintu[1] - 2)].forEach((q, i) => { plat[i].copy(q); lantai[i].position.set(q.x, .04, q.z); });
+        const sisa = bebas.filter(c => c !== pintu);
+        acakSel = () => { const [x, z] = sisa.splice(acak() * sisa.length | 0, 1)[0]; return sel(x, z); };
+        // tuas diletakkan ulang setelah daftar sel tersedia
+        dn.titik().tuas.forEach(t => { t.p.copy(acakSel()); t.g.position.copy(t.p); });
+    }
     posKaset.forEach((p, i) => { p.copy(acakSel()); kaset[i].position.set(p.x, .9, p.z); meja[i].position.set(p.x, 0, p.z); });
     posTV.copy(acakSel());
     // layar menghadap lorong yang terbuka, punggung TV merapat ke dinding kalau ada
@@ -190,8 +212,8 @@ function bangun() {
     tvSet.position.set(posTV.x - ax * mundur, 0, posTV.z - az * mundur); tvSet.rotation.y = putar;
     posTV.set(tvSet.position.x, 0, tvSet.position.z);
     rumah.forEach((p, i) => { p.copy(acakSel()); hantu[i].position.copy(p); hantu[i].visible = false; otak[i] = { ingat: 0, hitung: 0 }; });
-    posKaset.forEach((p, i) => { const rendam = st.level === 2 && i > 2; kaset[i].position.y = rendam ? .35 : .9; meja[i].visible = i < JML(st.level) && !rendam; });
-    dn.bangun(st.level, acakSel, keluar, posTV);
+    posKaset.forEach((p, i) => { kaset[i].position.y = .9; meja[i].visible = i < JML(st.level); });
+    if (st.level !== 2) dn.bangun(st.level, acakSel, keluar, posTV);
     keTitikAwal(); cam.rotation.set(0, tembok(awal.x + S, awal.z) ? Math.PI : -Math.PI / 2, 0);
     platT = [-99, -99]; $('pad').hidden = true; if (sosok) sosok.visible = false;
     info = st.sebab === 'lanjut' ? `Lanjut dari checkpoint level ${st.level}.` : st.sebab === 'naik' ? `Checkpoint: level ${st.level}. Labirin baru.` : '';
@@ -263,7 +285,9 @@ let gugur = false, tonton = 0, cobaKu = -1;
 let mayat = { x: 0, z: 0 }, ditontonId = null; // tempat gugur, dan pemain yang sedang ditonton
 let st = { kode: [0,0,0].map(() => 1 + Math.random() * 9 | 0), ambil: [false,false,false], kunci: false, buka: false, menang: false, t: 0, level: 1, benih: 1 + Math.random() * 1e9 | 0 };
 const KUNCI_CP = 'siaran-cp';
-const simpan = () => { try { const { level, benih, kode, ambil, kunci, pasang, cp, nyawa, tuas, tvOk, air, siram } = st; localStorage.setItem(KUNCI_CP, JSON.stringify({ level, benih, kode, ambil, kunci, pasang, cp, nyawa, tuas, tvOk, air, siram })); } catch {} };
+let modeAdmin = null; // 'tonton' | 'terbang' | 'main'
+let ikuti = true;
+const simpan = () => { if (modeAdmin) return; try { const { level, benih, kode, ambil, kunci, pasang, cp, nyawa, tuas, tvOk, air, siram } = st; localStorage.setItem(KUNCI_CP, JSON.stringify({ level, benih, kode, ambil, kunci, pasang, cp, nyawa, tuas, tvOk, air, siram })); } catch {} };
 const hapusCp = () => { try { localStorage.removeItem(KUNCI_CP); localStorage.removeItem('siaran-level'); } catch {} };
 function muatCp() {
     let d, lama = 1; // dibaca dulu, karena ulang() menimpa simpanan
@@ -354,7 +378,7 @@ function pakai() {
     if (gugur) return void tonton++; // penonton: klik / E untuk ganti pemain
     if (dn.pakai()) return;
     const i = posKaset.findIndex((p, i) => st.ambil[i] === false && jarak(p, cam.position) < 2);
-    if (i > 2 && !dn.kering()) return notif('Kaset terendam. Putar 3 tuas air dulu.');
+    if (i > 2 && !dn.kering()) return notif('Kaset ini terkunci. Putar 3 tuas air dulu.');
     if (i >= 0) { aksiKu = { n: aksiKu.n + 1, j: 'ambil' }; nada(880, .3, .15, 'square'); setTimeout(() => kaget(hantu[i % hantu.length], .45), 900); return kirimAksi({ kaset: i }); }
     if (jarak(posTV, cam.position) < 2.2) {
         if (st.pasang) { // tampilan dekat supaya angka terbaca di layar HP
@@ -1031,7 +1055,7 @@ $('penuh').onclick = async () => {
 
 // ! loop
 const clock = new THREE.Clock();
-const dn = buatDunia({ THREE, scene, gambar, sel, S, peta, st: () => st, cam, dinding: dindingMesh.material, dasar, atap, redup, notif, kirim: a => kirimAksi(a) });
+const dn = buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st: () => st, cam, dinding: dindingMesh.material, dasar, atap, redup, notif, kirim: a => kirimAksi(a) });
 let sedangLari = false, stamina = 4, kirim = 0, platT = [-99, -99];
 const cs = buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S, nada, status: () => st,
     titik: dn.titik, buatKarakter, // karakter tiap pemain yang tersambung, diri sendiri di urutan pertama
@@ -1041,6 +1065,15 @@ renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), .05);
     if (st.benih !== dibangun) { bangun(); cobaKu = -1; }
     if (st.coba !== cobaKu) { cobaKu = st.coba; bangkit(); }
+    const penonton = modeAdmin === 'tonton' || modeAdmin === 'terbang';
+    if (penonton) { // admin: tidak punya badan, tidak dihitung, tidak bisa tertangkap
+        if (!gugur) { gugur = true; document.body.classList.add('spek'); }
+        if (!ditontonId) { // terbang bebas: WASD, Spasi naik, C turun
+            const v = V((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + gerakStik.x, (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + gerakStik.y).multiplyScalar(9 * dt);
+            v.applyAxisAngle(V(0, 0, 1), cam.rotation.y); cam.position.x += v.x; cam.position.z += v.z;
+            cam.position.y += ((keys.Space ? 1 : 0) - (keys.KeyC ? 1 : 0)) * 6 * dt;
+        }
+    }
     if (main && !st.menang && !cs.aktif) {
         // gerak
         if (!gugur) {
@@ -1052,12 +1085,16 @@ renderer.setAnimationLoop(() => {
         const v = V(mx, mz).clampLength(0, 1).multiplyScalar((lari ? 5.4 : jongkok ? 1.5 : 3.2) * dt).applyAxisAngle(V(0, 0, 1), cam.rotation.y);
         const p = cam.position;
         const muat = (x, z) => ![[.35,.35],[-.35,.35],[.35,-.35],[-.35,-.35]].some(([a, b]) => tembok(x + a, z + b));
-        if (muat(p.x + v.x, p.z)) p.x += v.x;
-        if (muat(p.x, p.z + v.z)) p.z += v.z;
+        const diKolam = st.level === 2, dasarMata = tinggiMata + udara;
+        if (!diKolam) { if (muat(p.x + v.x, p.z)) p.x += v.x; if (muat(p.x, p.z + v.z)) p.z += v.z; }
         sedangLari = !!lari;
         tinggiMata = THREE.MathUtils.damp(tinggiMata, jongkok ? 1 : 1.6, 10, dt);
         if (vy || udara) { vy -= 11 * dt; udara = Math.max(0, udara + vy * dt); if (!udara) { vy = 0; bunyiJatuh = waktu + .5; } }
-        p.y = tinggiMata + udara;
+        if (!diKolam) p.y = tinggiMata + udara;
+        else { // di kolam: tombol lompat/Spasi = berenang naik, jongkok/C = menyelam
+            if (udara) p.y = dn.kolam().lantai(p.x, p.z) + dasarMata;
+            dn.kolam().gerak(p, v.x, v.z, keys.Space || vy > 0, jongkok, dasarMata, dt);
+        }
         }
         const p = cam.position;
         const pemain = [...(gugur ? [] : [{ x: p.x, z: p.z, l: sedangLari, j: jongkok, s: bising() }]), ...[...teman.values()].filter(hidup)];
@@ -1086,12 +1123,13 @@ renderer.setAnimationLoop(() => {
         }
         if (gain) gain.gain.value = .02 + Math.max(0, 8 - dekat) * .025;
     }
-    if ((conn?.open || tamu.size) && (kirim += dt) > .066) {
+    if ((conn?.open || tamu.size || lapor.menonton()) && (kirim += dt) > .066) {
         kirim = 0;
-        const me = { x: gugur ? mayat.x : cam.position.x, z: gugur ? mayat.z : cam.position.z, /* bukan posisi kamera penonton */ l: sedangLari, j: jongkok, s: bising(), v: micAktif && waktu < bicaraSampai, h: udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu, n: nick, c: st.coba, m: gugur, no: nomor };
+        const me = { x: gugur ? mayat.x : cam.position.x, z: gugur ? mayat.z : cam.position.z, /* bukan posisi kamera penonton */ l: sedangLari, j: jongkok, s: bising(), v: micAktif && waktu < bicaraSampai, h: st.level === 2 ? cam.position.y - tinggiMata : udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu, n: nick, c: st.coba, m: gugur, no: nomor };
         if (peran === 'guest') conn.send({ p: me });
         else {
             const h = hantu.map((h, i) => [h.position.x, h.position.z, h.rotation.y, h.visible, otak[i].kejar]);
+            if (lapor.menonton()) lapor.kirim({ st, h, pemain: [['host', me], ...teman] });
             for (const [id, c] of tamu) if (c.open) c.send({ st, h, pemain: [['host', me], ...[...teman].filter(([lain]) => lain !== id)] });
         }
     }
@@ -1141,7 +1179,7 @@ renderer.setAnimationLoop(() => {
     // kamera penonton: ikut mata pemain yang masih hidup
     let ditonton = '';
     ditontonId = null;
-    if (gugur) {
+    if (gugur && (!penonton || ikuti)) {
         const daftarHidup = [...teman].filter(([, d]) => hidup(d));
         if (daftarHidup.length) {
             const [id, d] = daftarHidup[tonton % daftarHidup.length], m = wujud.get(id);
@@ -1156,6 +1194,7 @@ renderer.setAnimationLoop(() => {
     }
     waktu += dt;
     hantu.forEach((h, i) => {
+        h.position.y = st.level === 2 ? Math.max(-1.2, dn.kolam()?.lantai(h.position.x, h.position.z) ?? 0) : 0;
         const { badan, mx, tinggi } = h.userData; if (!badan) return;
         const k = otak[i].kejar, t = waktu * (k ? 11 : 4) + i * 2;
         mx?.update(dt * (k ? 2.2 : .8));
@@ -1169,14 +1208,14 @@ renderer.setAnimationLoop(() => {
         const isi = !ada ? '--' : st.pasang ? 'diputar' : 'ada';
         return `<span class="slot${ada ? ' ada' : ''}"><small>${'ABCDE'[i]}</small>${isi}</span>`;
     }).join('');
-    const tugas = gugur && !st.menang ? `Kamu tertangkap. Menonton ${ditonton || '…'}` : st.menang ? 'Siaran berakhir. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : st.pasang ? 'Susun kodenya, masukkan di panel hijau.' : st.ambil.every(Boolean) ? 'Cari TV, pasang semua kaset.' : `Cari ${st.ambil.length} kaset rekaman.`;
+    const tugas = penonton ? `Admin: ${ditonton ? 'menonton ' + ditonton : 'terbang bebas'}` : gugur && !st.menang ? `Kamu tertangkap. Menonton ${ditonton || '…'}` : st.menang ? 'Siaran berakhir. Kamu lolos.' : st.buka ? 'Pintu terbuka. Lari!' : st.kunci ? 'Injak dua plat biru.' : st.pasang ? 'Susun kodenya, masukkan di panel hijau.' : st.ambil.every(Boolean) ? 'Cari TV, pasang semua kaset.' : `Cari ${st.ambil.length} kaset rekaman.`;
     const jam = `03:${String(st.t / 60 | 0).padStart(2, '0')}:${String(st.t % 60 | 0).padStart(2, '0')}`;
     const baris = (nama, v) => `<span class="${v ? 'bicara' : ''}">${v ? '◀)) ' : ''}${nama}</span>`;
     const daftar = peran === 'solo' ? '' : baris(nick || 'Kamu', micAktif && waktu < bicaraSampai) + [...teman.values()].map((t, i) => baris(`${bersih(t.n) || `Teman ${i + 1}`}, ${t.m ? 'gugur' : `${Math.round(jarak(t, cam.position))} m`}`, t.v && (gugur || !t.m))).join('');
     const warta = st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : '';
     $('hud').innerHTML = `<div class="tugas">${tugas}<small>${dn.tugas()}</small><span class="kaset">${slot}</span><small>Level ${st.level} dari 3. Kesempatan: ${st.nyawa ?? 2}. ${peran === 'solo' ? '' : `Room: ${kodeRoom}.`} ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
     if (st.menang) document.exitPointerLock?.();
-    if (cs.render(main)) scare = 0;
+    if (cs.render(main && !penonton)) scare = 0;
     else if (scare > 0 && pelaku) { scare -= dt; tampilkanKaget(); } else if (!main) {
         const k = pajangan; k.visible = true; k.rotation.y = Math.sin(waktu * .6) * .5;
         const d = waktu % 9, j = d < 3 ? (aku % 3 === 0 ? .5 : 1) : 0; // contoh: jalan, ambil, pakai
@@ -1186,4 +1225,30 @@ renderer.setAnimationLoop(() => {
         kamEtalase.setViewOffset(1000 * cam.aspect, 1000, -250 * cam.aspect, 0, 1000 * cam.aspect, 1000);
         renderer.render(etalase, kamEtalase);
     } else renderer.render(scene, cam);
+});
+
+// ! admin (lihat admin.js). Room hanya melapor setelah admin membuktikan kuncinya
+const lapor = laporRoom({ aktif: () => peran === 'host', info: () => ({ kode: kodeRoom, level: st.level, pemain: [nick || 'Host', ...[...teman.values()].map(t => bersih(t.n) || 'Pemain')] }) });
+function masukAdmin(mode) {
+    if (modeAdmin === null) { $('batal').onclick(); $('msg').textContent = ''; }
+    modeAdmin = mode; [...teman.keys()].forEach(hapus);
+    gugur = false; tonton = 0; ikuti = mode === 'tonton'; document.body.classList.remove('spek');
+    main = true; $('menu').hidden = true; document.body.classList.add('main');
+    hantu.forEach(h => h.visible = false); cobaKu = -1; dibangun = 0; suara();
+}
+if (location.hash === '#admin') panelAdmin({
+    tonton: () => { masukAdmin('tonton'); peran = 'guest'; },
+    data: d => {
+        if (modeAdmin !== 'tonton') return;
+        const baru = st.benih !== d.st.benih; st = d.st;
+        d.h.forEach((h, i) => { hantu[i].position.set(h[0], 0, h[1]); hantu[i].rotation.y = h[2]; hantu[i].visible = h[3]; otak[i].kejar = h[4]; });
+        const ada = new Set(d.pemain.map(([id]) => id));
+        for (const id of [...teman.keys()]) if (!ada.has(id)) hapus(id);
+        for (const [id, p] of d.pemain) teman.set(id, p);
+        if (baru) cobaKu = -1;
+    },
+    selesai: () => { [...teman.keys()].forEach(hapus); ikuti = false; notif('Room sudah ditutup.'); },
+    coba: n => { masukAdmin('main'); peran = 'solo'; ulang(n, 'naik'); kunciMouse(); },
+    terbang: n => { masukAdmin('terbang'); peran = 'guest'; ulang(n, 'naik'); },
+    ikut: () => { ikuti = !ikuti; },
 });

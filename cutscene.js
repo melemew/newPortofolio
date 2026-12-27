@@ -105,17 +105,12 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
 
     const ADEGAN = {
         kolam: [13, t => {
-            const d = jalanDepan(), [x0, z0] = d(0), [x1, z1] = d(S * .9), { tuas, pipa } = titik();
+            const d = jalanDepan(), [x0, z0] = d(0), [x1, z1] = d(S * .9), { tuas } = titik();
             if (t < 4) { // jatuh ke air lalu meluncur di permukaan
                 const y = t < 1 ? 3 - halus(t) * 1.45 : 1.55 + Math.sin(t * 3) * .05;
                 geser([x0, y, z0], [x1, y, z1], (t - 1) / 3, [d(S * 3)[0], 1.3, d(S * 3)[1]]); foto(); ket(t > 1.2 ? 'LEVEL 2\nKOLAM TANPA UJUNG' : '');
             } else if (t < 7) { putari(tuas[0].p, (t - 4) / 3, 2.2); ket('Putar 3 tuas untuk menyurutkan air.'); }
-            else if (t < 10) { putari(pipa[0], (t - 7) / 3, 2); ket('Jongkok di pipa untuk sembunyi.'); }
-            else { const x = keluar.x, z = keluar.z; geser([x, 2.4, z - 1.4], [x, 1.7, z - .7], (t - 10) / 3, [x, .9, z + 1.35]); foto(); ket('Jalan keluarnya terendam.'); }
-        }],
-        surut: [5, t => {
-            const x = keluar.x, z = keluar.z;
-            geser([x, 2.6, z - 1.4], [x, 1.5, z - 1], t / 5, [x, .5, z + 1.35]); foto(); ket('Airnya surut...');
+            else { const x = keluar.x, z = keluar.z; geser([x, 2.4, z - 1.4], [x, 1.7, z - .7], (t - 7) / 6, [x, .9, z + 1.85]); foto(); ket('Cari jalan keluarnya.'); }
         }],
         desa: [14, t => {
             const { tv, tanaman } = titik();
@@ -175,8 +170,7 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
                 const baru = !st.pasang && !st.tvOk && !st.air && !st.ambil.some(Boolean) && !st.tuas?.some(Boolean);
                 if (baru && st.level > 1) putar(st.level === 2 ? 'kolam' : 'desa');
             }
-            if (st.level === 2 && surut && !sudahSurut) { sudahSurut = true; putar('surut'); }
-            if (st.level === 3 && st.malam && sudahMalam !== st.benih) { sudahMalam = st.benih; putar('malam'); }
+                        if (st.level === 3 && st.malam && sudahMalam !== st.benih) { sudahMalam = st.benih; putar('malam'); }
             if (st.menang && !menang) putar('tamat'); else if (st.buka && !buka) putar('pintu');
             buka = st.buka; menang = st.menang;
             if (!aktif) return false;
