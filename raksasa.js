@@ -147,7 +147,8 @@ const E1=v3(),H1=v3();
 const U={t:{value:0},off:{value:V(0,0,0)},mid:{value:mid},rad:{value:r},S:{value:S0},E:{value:E0},H:{value:H0},En:{value:E1},Hn:{value:H1},sc:{value:s}};
 const bahan=[skin0,glow].map(asal=>{const m=asal.clone();m.onBeforeCompile=shaderJalan(U);m.customProgramCacheKey=()=>'makhluk';return m});
 const dalam=new THREE.Group();
-for(const[q,m]of[[badan,bahan[0]],[muka,bahan[1]]]){const o=new THREE.Mesh(q,m);o.frustumCulled=false;dalam.add(o)}
+for(const[q,m]of[[badan,bahan[0]],[muka,bahan[1]]]){q.computeBoundingSphere();q.boundingSphere.radius*=q.userData.longgar?1:1.5;q.userData.longgar=true; // longgar: kaki & lengan digerakkan shader
+ const o=new THREE.Mesh(q,m);dalam.add(o)}
 // telapak di y=0, tengah badan di titik asal, wajah menghadap +Z
 const k=TINGGI/(box3.max.y-ground),pusat=new THREE.Group(),grup=new THREE.Group();
 pusat.add(dalam);pusat.position.set(-mid.x,-ground,-mid.z);

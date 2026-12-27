@@ -1,9 +1,9 @@
 import { buatDunia } from './dunia.js?v=20';
 import { buatDesa } from './desa.js?v=20';
-import { buatRaksasa } from './raksasa.js?v=21';
+import { buatRaksasa } from './raksasa.js?v=23';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import { rangka, ukur } from './rig.js';
+import { rangka, ukur } from './rig.js?v=22';
 import { buatCutscene } from './cutscene.js?v=20';
 import { laporRoom, panelAdmin, HUB } from './admin.js?v=17';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
@@ -27,7 +27,7 @@ let desaAktif = false;
 renderer.shadowMap.enabled = !HP; renderer.shadowMap.type = THREE.PCFShadowMap; // hanya matahari desa yang berbayang
 function resize() { // resolusi rendah ala PS1
     const a = innerWidth / innerHeight;
-    const t = desaAktif ? (HP ? 360 : 600) : HP ? 200 : 240; // desa luas: resolusi lebih tajam
+    const t = desaAktif ? (HP ? 360 : innerHeight) : HP ? 200 : 240; // desa luas: resolusi lebih tajam
     renderer.setSize(Math.round(t * a), t, false);
     cam.aspect = a; cam.updateProjectionMatrix();
 }
@@ -1360,7 +1360,7 @@ renderer.setAnimationLoop(kini => {
     }
     if ((conn?.open || tamu.size || lapor.menonton()) && (kirim += dt) > .066) {
         kirim = 0;
-        const me = { x: gugur ? mayat.x : cam.position.x, z: gugur ? mayat.z : cam.position.z, /* bukan posisi kamera penonton */ l: sedangLari, j: jongkok, s: bising(), v: micAktif && waktu < bicaraSampai, h: st.level > 1 ? cam.position.y - tinggiMata : udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu, n: nick, c: st.coba, m: gugur, no: nomor };
+        const me = { x: gugur ? mayat.x : cam.position.x, z: gugur ? mayat.z : cam.position.z, /* bukan posisi kamera penonton */ l: sedangLari, j: jongkok, u: udara > 0, s: bising(), v: micAktif && waktu < bicaraSampai, h: st.level > 1 ? cam.position.y - tinggiMata : udara, b: st.benih, r: cam.rotation.y, k: aku, a: aksiKu, n: nick, c: st.coba, m: gugur, no: nomor };
         if (peran === 'guest') { if (conn?.open && lancar(conn)) conn.send({ p: me }); }
         else {
             const h = posisiHantu(); posKu = me;
@@ -1414,8 +1414,8 @@ renderer.setAnimationLoop(kini => {
         const p = (waktu - (u.mulai ?? -9)) / 1.1;
         if (sisa > .02) u.jalanSampai = waktu + .15;
         const jalan = waktu < u.jalanSampai;
-        if (jalan) u.fase += dt * 8;
-        if (t.visible) u.pose?.(u.fase, jalan ? (data.k % 3 === 0 ? .5 : 1) : 0, p < 1 ? data.a.j : null, p, data.j);
+        if (jalan) u.fase += dt * (data.l ? 11 : 8);
+        if (t.visible) u.pose?.(u.fase, jalan ? (data.k % 3 === 0 ? .5 : 1) : 0, p < 1 ? data.a.j : null, p, data.j, false, data.l, data.u);
     }
     // kamera penonton: ikut mata pemain yang masih hidup
     let ditonton = '';
