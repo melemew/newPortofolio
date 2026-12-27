@@ -1,4 +1,4 @@
-import { buatDunia } from './dunia.js?v=16';
+import { buatDunia } from './dunia.js?v=18';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { rangka, ukur } from './rig.js';
@@ -23,7 +23,8 @@ senter.target.position.set(0, 0, -1);
 cam.add(senter, senter.target);
 function resize() { // resolusi rendah ala PS1
     const a = innerWidth / innerHeight;
-    renderer.setSize(Math.round(240 * a), 240, false);
+    const t = HP ? 200 : 240;
+    renderer.setSize(Math.round(t * a), t, false);
     cam.aspect = a; cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -1126,7 +1127,10 @@ const cs = buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S,
     titik: dn.titik, buatKarakter, // karakter tiap pemain yang tersambung, diri sendiri di urutan pertama
     pemain: () => [aku, ...(peran === 'host' ? [...tamu.values()].map(c => teman.get(c.peer)?.k ?? karakterSlot(c.no))
         : [...teman.values()].map(t => t.k))].slice(0, 4) });
-renderer.setAnimationLoop(() => {
+let gambarAkhir = 0;
+renderer.setAnimationLoop(kini => {
+    if (HP && kini - gambarAkhir < 29) return; // HP dibatasi ±30 fps: tidak cepat panas, frame lebih stabil
+    gambarAkhir = kini;
     const dt = Math.min(clock.getDelta(), .05);
     if (st.benih !== dibangun) { bangun(); cobaKu = -1; }
     if (st.coba !== cobaKu) { cobaKu = st.coba; bangkit(); }

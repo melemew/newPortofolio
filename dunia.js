@@ -1,4 +1,4 @@
-import { buatKolam } from './kolam.js?v=16';
+import { buatKolam } from './kolam.js?v=18';
 // Level 2 (poolrooms) dan level 3 (desa siang/malam ala Level 94)
 export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, cam, dinding, dasar, atap, lama, redup, notif, kirim }) {
     const grup = new THREE.Group(); scene.add(grup);
