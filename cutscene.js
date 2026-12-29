@@ -182,7 +182,6 @@ export function buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembo
                 if (aktif === 'pembuka' && detik >= 7 && detik < 10) nada(950, .8, .12, 'square');
                 if (aktif === 'pembuka' && detik === 16) nada(60, 1, .5);
                 if (aktif === 'kolam' && detik === 1) nada(90, .7, .5, 'triangle');
-                if (aktif === 'surut') nada(120 - detik * 15, 1, .25, 'sawtooth');
                 if (aktif === 'malam') nada(55 + detik * 8, 1, .4, 'sawtooth');
                 if (aktif === 'pintu' && detik >= 1 && detik < 4) nada(70, .9, .3, 'sawtooth');
             }

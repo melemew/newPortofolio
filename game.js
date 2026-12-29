@@ -1,12 +1,13 @@
-import { buatDunia } from './dunia.js?v=20';
-import { buatDesa } from './desa.js?v=24';
+import { buatDunia } from './dunia.js?v=21';
+import { buatDesa } from './desa.js?v=25';
 import { buatRaksasa } from './raksasa.js?v=23';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import { rangka, ukur } from './rig.js?v=22';
-import { buatCutscene } from './cutscene.js?v=20';
-import { laporRoom, panelAdmin, HUB } from './admin.js?v=17';
+import { rangka, ukur } from './rig.js?v=23';
+import { buatCutscene } from './cutscene.js?v=21';
+import { laporRoom, panelAdmin, HUB } from './admin.js?v=18';
 import { Peer } from 'https://esm.sh/peerjs@1.5.4?bundle-deps';
+import { bersih, stSah, pemainSah, hantuSah, daftarSah } from './validasi.js?v=1';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, z = 0, y = 0) => new THREE.Vector3(x, y, z);
@@ -173,6 +174,7 @@ function bangun() {
     })(1, 1);
     if (st.level !== 2) for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) if (acak() < .15) peta[z][x] = 0;
     siapkanDesa();
+    hiasan.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (!coretan.includes(o.material)) o.material.dispose(); });
     hiasan.clear();
     const m4 = new THREE.Matrix4(); let n = 0;
     peta.forEach((b, z) => b.forEach((v, x) => {
@@ -524,8 +526,18 @@ function gambarLayarKaset(frameKe) {
     teksturTV.needsUpdate = true;
 }
 
-function aksi(a) { // hanya host/solo
-    if (a.b !== st.benih) return; // pesan dari level lama
+// tamu hanya boleh berbuat sesuatu pada benda yang ada di dekatnya
+function dekatAksi(a, p) {
+    const sasaran = [];
+    if (a.kaset !== undefined) sasaran.push(posKaset[a.kaset]);
+    if (a.pasang !== undefined) sasaran.push(posTV);
+    if (a.kode !== undefined) sasaran.push(panel);
+    for (const k of ['tuas', 'tv', 'air', 'siram', 'pintu']) if (a[k] !== undefined) sasaran.push(dn.sasaran(k, a[k]));
+    return sasaran.every(q => q && jarak(q, p) < 5);
+}
+function aksi(a, dari) { // hanya host/solo; dari = posisi tamu pengirim
+    if (!a || a.b !== st.benih) return; // pesan dari level lama
+    if (dari && !dekatAksi(a, dari)) return;
     dn.aksi(a); simpan();
     if (a.kaset >= 0 && st.ambil[a.kaset] === false && (a.kaset < 3 || dn.kering())) { st.ambil[a.kaset] = true; st.cp = { x: posKaset[a.kaset].x, y: posKaset[a.kaset].y, z: posKaset[a.kaset].z }; simpan(); }
     if (a.pasang && !st.pasang && (st.level < 3 || st.tvOk) && st.ambil.every(Boolean)) { st.pasang = true; st.cp = { x: posTV.x, y: posTV.y, z: posTV.z }; simpan(); }
@@ -572,7 +584,7 @@ $('close').onclick = tutupPad;
 addEventListener('keydown', e => {
     if ($('pad').hidden || e.repeat) return;
     if (/^[1-9]$/.test(e.key)) tekanAngka(e.key);
-    else if (e.key === 'Backspace') { ketik = ketik.slice(0, -1); $('typed').textContent = ketik.padEnd(3, '_'); }
+    else if (e.key === 'Backspace') { ketik = ketik.slice(0, -1); $('typed').textContent = ketik.padEnd(st.kode.length, '_'); }
     else if (e.key === 'Escape') tutupPad();
 });
 $('use').onpointerdown = () => main && pakai();
@@ -625,6 +637,7 @@ function kaget(h, lama = .6) {
 const keys = {}, jari = {};
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE' && main) pakai(); });
 addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); // tombol tidak nyangkut saat pindah tab
 const cv = renderer.domElement;
 cv.onpointerdown = e => { if (e.pointerType === 'mouse') { if (main) document.pointerLockElement === cv ? pakai() : kunciMouse(); return; } cv.setPointerCapture(e.pointerId); jari[e.pointerId] = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, jalan: false }; };
 cv.onpointermove = e => {
@@ -638,7 +651,7 @@ cv.onpointermove = e => {
 cv.onpointerup = cv.onpointercancel = e => delete jari[e.pointerId];
 
 // ! audio statis
-let gain, ac, keluaran, teriak;
+let ac, keluaran;
 let latar, jalurSuara, redam = 1; // latar = semua bunyi game, jalurSuara = suara teman
 const KERAS_TEMAN = 4; // naikkan kalau suara teman masih kurang keras
 const VOLUME_GAME = .4; // volume semua bunyi game (0..1), suara teman tidak ikut
@@ -747,18 +760,24 @@ function terlihat(a, b) {
     for (let i = 1; i < n; i++) if (tembok(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false;
     return true;
 }
+let jarakSel = new Int16Array(0), antrean = new Int32Array(0); // dipakai ulang, tidak dialokasikan tiap panggilan
 function langkah(dari, ke) {
-    const d = peta.map(b => b.map(() => 999)), antre = [[G(ke.x), G(ke.z)]];
-    d[antre[0][1]][antre[0][0]] = 0;
-    const tetangga = (x, z) => [[x+1,z],[x-1,z],[x,z+1],[x,z-1]].filter(([a, b]) => peta[b]?.[a] === 0);
-    for (let i = 0; i < antre.length; i++) {
-        const [x, z] = antre[i];
-        for (const [a, b] of tetangga(x, z)) if (d[b][a] > d[z][x] + 1) { d[b][a] = d[z][x] + 1; antre.push([a, b]); }
+    const tx = G(ke.x), tz = G(ke.z);
+    if (peta[tz]?.[tx] === undefined) return dari; // tujuan di luar peta
+    if (jarakSel.length !== N * N) { jarakSel = new Int16Array(N * N); antrean = new Int32Array(N * N + 1); }
+    jarakSel.fill(32767); jarakSel[tz * N + tx] = 0; antrean[0] = tz * N + tx;
+    let ekor = 1;
+    const coba = (x, z, d) => { if (peta[z]?.[x] === 0 && jarakSel[z * N + x] > d) { jarakSel[z * N + x] = d; antrean[ekor++] = z * N + x; } };
+    for (let i = 0; i < ekor; i++) {
+        const s = antrean[i], x = s % N, z = s / N | 0, d = jarakSel[s] + 1;
+        coba(x + 1, z, d); coba(x - 1, z, d); coba(x, z + 1, d); coba(x, z - 1, d);
     }
     const x = G(dari.x), z = G(dari.z);
-    if (!d[z][x]) return ke;
-    const [a, b] = tetangga(x, z).sort((p, q) => d[p[1]][p[0]] - d[q[1]][q[0]])[0];
-    return sel(a, b);
+    if (peta[z]?.[x] !== undefined && !jarakSel[z * N + x]) return ke;
+    let pilih, terbaik = Infinity;
+    for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]])
+        if (peta[b]?.[a] === 0 && jarakSel[b * N + a] < terbaik) { terbaik = jarakSel[b * N + a]; pilih = [a, b]; }
+    return pilih ? sel(pilih[0], pilih[1]) : dari;
 }
 function pikir(h, i, pemain, dt) {
     const o = otak[i];
@@ -945,7 +964,8 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('pointerlockchange', () => abaikan = 1);
 document.addEventListener('pointerlockchange', () => document.body.classList.toggle('kunci', document.pointerLockElement === cv));
 function terapkan(d) {
-    st = d.st;
+    const baru = stSah(d.st); if (!baru) return;
+    st = baru; d = { h: hantuSah(d.h), pemain: daftarSah(d.pemain) };
     d.h.forEach((h, i) => { hantu[i].position.set(h[0], 0, h[1]); hantu[i].rotation.y = h[2]; hantu[i].visible = h[3]; otak[i].kejar = h[4]; });
     const ada = new Set(d.pemain.map(([id]) => id));
     for (const [id, t] of teman) if (!ada.has(id)) { notif(`${bersih(t.n) || 'Pemain'} terputus.`); hapus(id); }
@@ -955,7 +975,16 @@ function terapkan(d) {
         if (!obrolan.has(id) && (id === 'host' || peer.id < id)) pasang(id, peer.call(id === 'host' ? conn.peer : id, aliranKu));
     }
 }
-function hapus(id) { putusSuara(id); teman.delete(id); const m = wujud.get(id); if (m) scene.remove(m); wujud.delete(id); }
+// lepas model pemain beserta memori GPU-nya
+function buang(m) {
+    scene.remove(m);
+    m.traverse(o => {
+        if (o.isMesh) o.geometry.dispose();
+        o.skeleton?.dispose();
+        if (o.material) for (const b of [o.material].flat()) { if (b.map !== gambarIkon) b.map?.dispose(); b.dispose(); }
+    });
+}
+function hapus(id) { putusSuara(id); teman.delete(id); const m = wujud.get(id); if (m) buang(m); wujud.delete(id); }
 function sambung(c) { // sisi tamu
     conn = c;
     let terbuka = false; urutTerima = 0;
@@ -970,7 +999,7 @@ function sambung(c) { // sisi tamu
         if (d.hb) { if (d.jeda && !hostJeda) notif('Host sedang membuka aplikasi lain. Menunggu…'); hostJeda = !!d.jeda; return; }
         if (d.st) { if (d.s <= urutTerima) return; urutTerima = d.s; sesiAdmin = d.adm || 0; } // buang keadaan lama yang datang terlambat
         if (d.penuh) return keMenu('Room penuh (maks. 4 pemain).');
-        if (d.no !== undefined) { nomor = d.no; aku = d.k; if (!main) keTitikAwal(); }
+        if ([0, 1, 2, 3].includes(d.no)) { nomor = d.no; aku = [0, 1, 2, 3, 4, 5].includes(d.k) ? d.k : 0; if (!main) keTitikAwal(); }
         if (d.st) terapkan(d);
         if (d.chat) tampilChat(d.chat);
     });
@@ -987,18 +1016,20 @@ const keadaan = untuk => ({ adm: lapor.sesi(), st, h: posisiHantu(), pemain: [..
 function terima(c) {
     const m = c.metadata || {}; // diisi tamu yang menyambung ulang
     for (const t of [...tamu.values()]) // sambungan lama dari tamu yang sama jangan memakan slot
-        if ((m.uid && t.metadata?.uid === m.uid) || t.no === m.no) { tamu.delete(t.peer); hapus(t.peer); t.close(); }
+        if (m.uid && t.metadata?.uid === m.uid) { tamu.delete(t.peer); hapus(t.peer); t.close(); }
     if (tamu.size >= 3) return c.on('open', () => { c.send({ penuh: true }); setTimeout(() => c.close(), 500); });
     const bebas = n => n !== nomor && ![...tamu.values()].some(t => t.no === n);
-    const no = m.no !== undefined && bebas(m.no) ? m.no : [0, 1, 2, 3].find(bebas);
+    const no = [0, 1, 2, 3].includes(m.no) && bebas(m.no) ? m.no : [0, 1, 2, 3].find(bebas);
     c.no = no; c.terakhir = Date.now(); tamu.set(c.peer, c);
-    c.on('open', () => { c.terakhir = Date.now(); c.send({ no, k: m.k ?? karakterSlot(no) }); if (!main) mulai(); if (dibangun === st.benih) c.send({ s: ++urutKirim, ...keadaan(c.peer) }); }); // peta langsung dikirim, tak menunggu layar host
+    c.on('open', () => { c.terakhir = Date.now(); c.send({ no, k: [0, 1, 2, 3, 4, 5].includes(m.k) ? m.k : karakterSlot(no) }); if (!main) mulai(); if (dibangun === st.benih) c.send({ s: ++urutKirim, ...keadaan(c.peer) }); }); // peta langsung dikirim, tak menunggu layar host
     c.on('data', d => {
         c.terakhir = Date.now();
+        if (!d || typeof d !== 'object') return;
         if (d.hb) return void (c.jeda = !!d.jeda);
-        if (d.p) { teman.set(c.peer, d.p); if (c.nama === undefined) { c.nama = bersih(d.p.n); notif(`${c.nama || 'Pemain'} bergabung.`); } }
-        if (d.a) aksi(d.a);
-        if (d.c) sebarChat(c.nama, teman.get(c.peer)?.m, d.c);
+        const p = d.p && pemainSah(d.p);
+        if (p) { teman.set(c.peer, p); if (c.nama === undefined) { c.nama = p.n; notif(`${c.nama || 'Pemain'} bergabung.`); } }
+        if (d.a && teman.has(c.peer)) aksi(d.a, teman.get(c.peer));
+        if (typeof d.c === 'string') sebarChat(c.nama, teman.get(c.peer)?.m, d.c);
     });
     c.on('close', () => keluarkan(c)); c.on('error', () => keluarkan(c));
 }
@@ -1006,7 +1037,7 @@ function terima(c) {
 // ! sambungan: notifikasi, sambung ulang, dan pindah host
 let posKu = null, kodeRoom = '', menyambung = false, hostTerakhir = 0, giliran = 1, waktuNotif;
 const idRoom = () => 'siaran0302-' + kodeRoom;
-const UID = Math.random().toString(36).slice(2, 10); // penanda tamu saat mencoba menyambung berkali-kali
+const UID = crypto.getRandomValues(new Uint32Array(2)).join('-'); // penanda tamu saat mencoba menyambung berkali-kali
 const BATAS_PUTUS = 30000, BATAS_JEDA = 180000; // diam 30 dtk = putus; sedang di aplikasi lain = tunggu 3 menit
 let urutKirim = 0, urutTerima = 0, hostJeda = false;
 let adminPanel = null; // panel admin, hanya ada di game.html#admin
@@ -1168,7 +1199,7 @@ $('host').onclick = async () => {
     kunciMenu('Batalkan room'); muatCp(); if (pilihan) ulang(pilihan, 'pilih'); suara(); peran = 'host';
     const s = sesi; await siapMic();
     if (s !== sesi) return stopMic();
-    kodeRoom = Math.random().toString(36).slice(2, 6); ingatRoom();
+    kodeRoom = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join(''); ingatRoom();
     const p = bukaPeer(idRoom()); p.on('error', e => p === peer && !main && gagal(e));
     p.on('open', () => $('msg').textContent = `Kode room: ${kodeRoom}. Menunggu teman…`);
     p.on('connection', terima);
@@ -1219,7 +1250,6 @@ function buatKarakter(k) {
 let gagalModel = '', aksiKu = { n: 0, j: '' };
 
 // ! nickname (dibersihkan karena nama teman ikut masuk ke innerHTML)
-const bersih = s => String(s ?? '').replace(/[<>&"'`★]/g, '').trim().slice(0, 12);
 let nick = '';
 try { nick = bersih(localStorage.getItem('siaran-nick')); } catch {}
 function labelNama() {
@@ -1356,7 +1386,6 @@ renderer.setAnimationLoop(kini => {
             if (st.level === 3) { kagetRaksasa = 1.8; jeritRaksasa(2, 0); navigator.vibrate?.(500); }
             else kaget(hantu.find(h => h.visible && jarak(h.position, p) === dekat), 1.2);
         }
-        if (gain) gain.gain.value = .02 + (st.level === 3 && !st.malam ? 0 : Math.max(0, 8 - dekat) * .025);
     }
     if ((conn?.open || tamu.size || lapor.menonton()) && (kirim += dt) > .066) {
         kirim = 0;
@@ -1402,7 +1431,7 @@ renderer.setAnimationLoop(kini => {
     lantai.forEach(l => l.material.emissive.set(st.kunci ? 0x223388 : 0));
     for (const [id, data] of teman) {
         let t = wujud.get(id);
-        if (t && t.userData.k !== data.k) { scene.remove(t); t = null; }
+        if (t && t.userData.k !== data.k) { buang(t); t = null; }
         if (!t) { t = buatKarakter(data.k); t.userData.k = data.k; t.userData.ikon = ikonSuara(); t.add(t.userData.ikon); t.userData.nama = labelNama(); t.add(t.userData.nama); wujud.set(id, t); scene.add(t); t.position.set(data.x, 0, data.z); }
         const u = t.userData; tulisNama(u.nama, bersih(data.n) || 'Pemain'); u.ikon.visible = !!data.v; u.ikon.scale.setScalar(.38 + Math.sin(waktu * 14) * .03);
         const sisa = Math.hypot(data.x - t.position.x, data.z - t.position.z);
@@ -1457,7 +1486,7 @@ renderer.setAnimationLoop(kini => {
     const baris = (nama, v) => `<span class="${v ? 'bicara' : ''}">${v ? '◀)) ' : ''}${nama}</span>`;
     const daftar = peran === 'solo' ? '' : (penonton ? '' : baris(nick || 'Kamu', micAktif && waktu < bicaraSampai)) + [...teman.values()].map((t, i) => baris(`${bersih(t.n) || `Teman ${i + 1}`}, ${t.m ? 'gugur' : `${Math.round(jarak(t, cam.position))} m`}`, t.v && (gugur || !t.m))).join('');
     const warta = st.t % 25 < 6 && st.t > 6 ? siaran[st.t / 25 & 3] : '';
-    const hud = `<div class="tugas">${tugas}<small>${dn.tugas()}</small><span class="kaset">${slot}</span><small>Level ${st.level} dari 3. Kesempatan: ${st.nyawa ?? 2}. ${peran === 'solo' ? '' : `Room: ${kodeRoom}.`} ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
+    const hud = `<div class="tugas">${tugas}<small>${dn.tugas()}</small><span class="kaset">${slot}</span><small>Level ${st.level | 0} dari 3. Kesempatan: ${Number(st.nyawa ?? 2) | 0}. ${peran === 'solo' ? '' : `Room: ${kodeRoom}.`} ${info} ${gagalModel}</small></div><div class="rec">● REC</div><div class="daftar">${daftar}</div><div class="jam">26 DES 1996<br>${jam}</div><div class="tenaga"><i style="width:${stamina * 25}%"></i></div>${bising() ? '<div class="dengar">Ia mendengarmu</div>' : ''}${warta ? `<div class="warta">${warta}</div>` : ''}`;
     if (hud !== hudLama) $('hud').innerHTML = hudLama = hud; // tulis DOM hanya kalau berubah
     if (st.menang) document.exitPointerLock?.();
     if (cs.render(main && !penonton)) scare = kagetRaksasa = 0;
@@ -1487,7 +1516,8 @@ if (location.hash === '#admin') adminPanel = panelAdmin({
     chat: c => tampilChat(c),
     data: d => {
         if (modeAdmin !== 'tonton') return;
-        const baru = st.benih !== d.st.benih; st = d.st;
+        const sah = stSah(d.st); if (!sah) return;
+        const baru = st.benih !== sah.benih; st = sah; d = { h: hantuSah(d.h), pemain: daftarSah(d.pemain) };
         d.h.forEach((h, i) => { hantu[i].position.set(h[0], 0, h[1]); hantu[i].rotation.y = h[2]; hantu[i].visible = h[3]; otak[i].kejar = h[4]; });
         const ada = new Set(d.pemain.map(([id]) => id));
         for (const id of [...teman.keys()]) if (!ada.has(id)) hapus(id);

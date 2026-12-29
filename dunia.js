@@ -1,4 +1,4 @@
-import { buatKolam } from './kolam.js?v=18';
+import { buatKolam } from './kolam.js?v=19';
 // Level 2 (poolrooms) dan level 3 (desa siang/malam ala Level 94)
 export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, cam, dinding, dasar, atap, lama, redup, notif, kirim, desa, petunjuk }) {
     const grup = new THREE.Group(); scene.add(grup);
@@ -81,6 +81,9 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
         if (a.air) s.air = true;
         if (a.siram && s.air) { s.siram = true; s.air = false; }
     }
+    // posisi benda yang dikenai aksi, untuk memeriksa jarak tamu
+    const sasaran = (jenis, i) => jenis === 'tuas' ? tuas[i]?.p : jenis === 'tv' ? tv : jenis === 'air' ? ember?.position
+        : jenis === 'siram' ? tanaman : desa()?.pintu()[i];
     const beres = () => kering() && (st().level !== 3 || st().siram);
     const tugas = () => {
         const s = st();
@@ -88,5 +91,5 @@ export function buatDunia({ renderer, THREE, scene, gambar, sel, S, peta, st, ca
         if (s.level === 3) return `${s.malam ? 'MALAM, masuk rumah!' : 'Pagi.'} TV ${s.tvOk ? 'beres' : 'rusak'}, tanaman ${s.siram ? 'segar' : s.air ? 'siap disiram' : 'layu'}. ${petunjuk()}`;
         return '';
     };
-    return { titik: () => ({ tuas, tv, tanaman }), kolam: () => kolam, data: () => peta2, bangun, update, aman, pakai, aksi, beres, kering, tugas };
+    return { sasaran, titik: () => ({ tuas, tv, tanaman }), kolam: () => kolam, data: () => peta2, bangun, update, aman, pakai, aksi, beres, kering, tugas };
 }

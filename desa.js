@@ -12,11 +12,11 @@ function canvas(w,h,fn){const c=document.createElement('canvas');c.width=w;c.hei
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,q=fn(x,y);d.data[i]=q[0];d.data[i+1]=q[1];d.data[i+2]=q[2];d.data[i+3]=255}g.putImageData(d,0,0);return c}
 function texture(c){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const S=512,grain=new Float32Array(S*S);for(let y=0;y<S;y++)for(let x=0;x<S;x++)grain[y*S+x]=fbm(x/64,y/64,8)*.7+fbm(x/4,y/4,128)*.3;
-function surface(rgb,shade,rough=.85,bump=.04){const H=new Float32Array(S*S);for(let y=0;y<S;y++)for(let x=0;x<S;x++)H[y*S+x]=shade(x/2,y/2)+grain[y*S+x]*.12;
- const at=(x,y)=>H[((y+S)%S)*S+(x+S)%S],k=bump*45;
- const map=texture(canvas(S,S,(x,y)=>{const i=y*S+x,v=(.5+.5*Math.min(1.15,shade(x/2,y/2)))*(.78+.44*grain[i]);return rgb.map(c=>c*v)}));
- const nm=texture(canvas(S,S,(x,y)=>{const a=(at(x-1,y)-at(x+1,y))*k,b=(at(x,y+1)-at(x,y-1))*k,l=Math.hypot(a,b,1);return[128+127*a/l,128+127*b/l,128+127/l]}));
- const rm=texture(canvas(S,S,(x,y)=>{const v=255*Math.min(1,rough+(grain[y*S+x]-.5)*.5);return[v,v,v]}));nm.colorSpace=rm.colorSpace=THREE.NoColorSpace;
+function surface(rgb,shade,rough=.85,bump=.04){const T=256,H=new Float32Array(T*T),gr=(x,y)=>grain[y*2*S+x*2];for(let y=0;y<T;y++)for(let x=0;x<T;x++)H[y*T+x]=shade(x,y)+gr(x,y)*.12;
+ const at=(x,y)=>H[((y+T)%T)*T+(x+T)%T],k=bump*22.5;
+ const map=texture(canvas(T,T,(x,y)=>{const v=(.5+.5*Math.min(1.15,shade(x,y)))*(.78+.44*gr(x,y));return rgb.map(c=>c*v)}));
+ const nm=texture(canvas(T,T,(x,y)=>{const a=(at(x-1,y)-at(x+1,y))*k,b=(at(x,y+1)-at(x,y-1))*k,l=Math.hypot(a,b,1);return[128+127*a/l,128+127*b/l,128+127/l]}));
+ const rm=texture(canvas(T,T,(x,y)=>{const v=255*Math.min(1,rough+(gr(x,y)-.5)*.5);return[v,v,v]}));nm.colorSpace=rm.colorSpace=THREE.NoColorSpace;
  return new THREE.MeshStandardMaterial({map,normalMap:nm,roughnessMap:rm,roughness:1})}
 const planks=(x,y)=>(y%32<2?.45:.9+.2*hash(y/32|0,3))*(.9+.2*noise(x/64,y/3,4));
 const M={

@@ -16,7 +16,6 @@ export function rangka(m) {
     m.traverse(o => { if (o.isBone) for (const k in POLA) if (!t[k] && POLA[k].test(o.name)) t[k] = o; });
     // putar tulang memakai sumbu milik karakter, bukan sumbu lokal tulang yang berbeda tiap model
     function putar(tulang, q) {
-        m.updateWorldMatrix(true, true);
         const induk = m.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(tulang.parent.getWorldQuaternion(new THREE.Quaternion()));
         tulang.quaternion.premultiply(induk.clone().invert().multiply(q).multiply(induk));
     }
