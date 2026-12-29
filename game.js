@@ -1,5 +1,5 @@
 import { buatDunia } from './dunia.js?v=21';
-import { buatDesa } from './desa.js?v=25';
+import { buatDesa } from './desa.js?v=26';
 import { buatRaksasa } from './raksasa.js?v=23';
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
@@ -25,10 +25,19 @@ senter.position.set(0, 0, 0); // bawaan SpotLight ada 1 m di atas, bikin sorot m
 senter.target.position.set(0, 0, -1);
 cam.add(senter, senter.target);
 let desaAktif = false;
-renderer.shadowMap.enabled = !HP; renderer.shadowMap.type = THREE.PCFShadowMap; // hanya matahari desa yang berbayang
+// ! kualitas: hanya tampilan. Tidak boleh menyentuh peta, tabrakan, atau urutan acak()
+const PRESET = {
+    rendah: { t: 180, desa: 270, rumput: .2, bayang: false, jauh: 42 },
+    sedang: { t: 200, desa: 360, rumput: .4, bayang: false, jauh: 60 },
+    tinggi: { t: 240, desa: 0, rumput: 1, bayang: true, jauh: 60 }, // desa 0 = resolusi layar
+};
+let mutu = 'otomatis', skala = 1; // skala hanya turun/naik di mode otomatis
+try { const m = localStorage.getItem('siaran-kualitas'); if (Object.hasOwn(PRESET, m)) mutu = m; } catch {}
+let Q = PRESET[mutu] || PRESET[HP ? 'sedang' : 'tinggi'];
+renderer.shadowMap.enabled = Q.bayang; renderer.shadowMap.type = THREE.PCFShadowMap; // hanya matahari desa yang berbayang
 function resize() { // resolusi rendah ala PS1
     const a = innerWidth / innerHeight;
-    const t = desaAktif ? (HP ? 360 : innerHeight) : HP ? 200 : 240; // desa luas: resolusi lebih tajam
+    const t = Math.round((desaAktif ? Q.desa || innerHeight : Q.t) * skala); // desa luas: resolusi lebih tajam
     renderer.setSize(Math.round(t * a), t, false);
     cam.aspect = a; cam.updateProjectionMatrix();
 }
@@ -237,7 +246,7 @@ function siapkanDesa() {
     const aktif = st.level === 3;
     if (aktif && !desa) {
         desa = buatDesa(THREE, renderer, scene, HP); scene.add(desa.grup);
-        raksasa = buatRaksasa(THREE, HP); raksasa.tanah = desa.tanah;
+        desa.kualitas(Q); raksasa = buatRaksasa(THREE, HP); raksasa.tanah = desa.tanah;
         para = Array.from({ length: JML_RAKSASA }, (_, i) => raksasa.salin(i / JML_RAKSASA));
         para.forEach(m => scene.add(m.grup));
         buatLayarKaget();
@@ -639,6 +648,13 @@ addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE' &&
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); // tombol tidak nyangkut saat pindah tab
 const cv = renderer.domElement;
+cv.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    const b = document.body.appendChild(document.createElement('button'));
+    b.textContent = 'Grafis terhenti (memori HP/GPU penuh?). Ketuk untuk memuat ulang.';
+    b.style.cssText = 'position:fixed;inset:0;z-index:10;background:#000;color:#ffc83d;padding:20px';
+    document.exitPointerLock?.(); b.onclick = () => location.reload();
+});
 cv.onpointerdown = e => { if (e.pointerType === 'mouse') { if (main) document.pointerLockElement === cv ? pakai() : kunciMouse(); return; } cv.setPointerCapture(e.pointerId); jari[e.pointerId] = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, jalan: false }; };
 cv.onpointermove = e => {
     const j = jari[e.pointerId]; if (!j) return;
@@ -1316,10 +1332,37 @@ const cs = buatCutscene({ renderer, scene, hantu, daun, keluar, awal, tembok, S,
     titik: dn.titik, buatKarakter, raksasa: { get tinggi() { return raksasa?.tinggi ?? 23; }, tanah: (x, z) => desa?.tanah(x, z) ?? 0 }, // karakter tiap pemain yang tersambung, diri sendiri di urutan pertama
     pemain: () => [aku, ...(peran === 'host' ? [...tamu.values()].map(c => teman.get(c.peer)?.k ?? karakterSlot(c.no))
         : [...teman.values()].map(t => t.k))].slice(0, 4) });
-let gambarAkhir = 0;
+$('kualitas').value = mutu;
+$('kualitas').onchange = e => {
+    mutu = e.target.value; skala = 1; Q = PRESET[mutu] || PRESET[HP ? 'sedang' : 'tinggi'];
+    try { localStorage.setItem('siaran-kualitas', mutu); } catch {}
+    renderer.shadowMap.enabled = Q.bayang; desa?.kualitas(Q);
+    scene.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
+    resize();
+};
+// pacing: jadwal tetap, jadi rata-rata tepat 60 (HP 30) juga di layar 90/120/144 Hz
+const TARGET = HP ? 30 : 60, JEDA = 1000 / TARGET;
+let jadwal = 0, frameLalu = 0, lama = 0, hitung = 0, lancarBerturut = 0;
+const meterFps = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(document.createElement('div')) : null;
+if (meterFps) { meterFps.style.cssText = 'position:fixed;left:4px;bottom:40%;z-index:9;background:#000c;color:#3f6;padding:4px 8px;font:14px monospace;pointer-events:none;white-space:pre'; renderer.info.autoReset = false; }
+function ukurFps(kini) {
+    const jeda = kini - frameLalu; frameLalu = kini;
+    if (jeda > 250) { lama = hitung = 0; return; } // baru memuat level / pindah tab: jangan dihitung
+    lama += jeda; hitung++;
+    if (lama < 1000) return;
+    const fps = hitung * 1000 / lama, i = renderer.info.render; lama = hitung = 0;
+    if (meterFps) meterFps.textContent = `FPS ${fps.toFixed(0)}\ndraw call ${i.calls}\nsegitiga ${i.triangles}\nresolusi ${renderer.domElement.height}p`;
+    if (mutu !== 'otomatis' || !main) return;
+    const lambat = fps < TARGET * .85;
+    lancarBerturut = fps > TARGET * .95 ? lancarBerturut + 1 : 0;
+    const baru = lambat ? Math.max(.6, skala - .1) : lancarBerturut >= 5 ? Math.min(1, skala + .1) : skala;
+    if (baru !== skala) { skala = baru; lancarBerturut = 0; resize(); }
+}
 renderer.setAnimationLoop(kini => {
-    if (HP && kini - gambarAkhir < 29) return; // HP dibatasi ±30 fps: tidak cepat panas, frame lebih stabil
-    gambarAkhir = kini;
+    if (kini < jadwal - 2) return;
+    jadwal += JEDA; if (jadwal < kini) jadwal = kini + JEDA;
+    ukurFps(kini);
+    if (meterFps) renderer.info.reset();
     const dt = Math.min(clock.getDelta(), .05);
     if (st.benih !== dibangun) { bangun(); cobaKu = -1; }
     if (st.coba !== cobaKu) { cobaKu = st.coba; bangkit(); }
@@ -1406,6 +1449,7 @@ renderer.setAnimationLoop(kini => {
     redup.intensity = waktu < padamSampai ? .02 : .26;
     dn.update(dt, peran !== 'guest');
     aturRaksasa(dt);
+    if (st.level === 3 && cam.far !== Q.jauh) { cam.far = Q.jauh; cam.updateProjectionMatrix(); }
     hangatkan();
     musik.volume = Math.max(0, 1 - takut * 1.6) * redam * VOLUME_GAME; // hening saat ia dekat
     suasana(dt, takut);

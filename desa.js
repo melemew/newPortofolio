@@ -1,7 +1,7 @@
 // Map "Desa Bukit Acak" (dipindahkan dari desa-bukit-acak.html, three r128 -> r160)
 export function buatDesa(THREE, renderer, dunia, HP) {
 let benih=1;const acak=()=>(benih=benih*16807%2147483647)/2147483647;
-const JUMLAH_RUMPUT=HP?2600:7500;
+const JUMLAH_RUMPUT=7500;let tebal=HP?.4:1; // kerapatan rumput diatur menu kualitas
 const R=(a,b)=>a+acak()*(b-a), pick=a=>a[acak()*a.length|0];
 const scene=new THREE.Group();
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
@@ -96,7 +96,7 @@ let gx=1e9,gz=1e9;const O=new THREE.Object3D();
 function growGrass(px,pz){gx=px;gz=pz;let n=0,fl=0;const step=.42,R0=19;
  for(let i=Math.floor((px-R0)/step);i<(px+R0)/step;i++)for(let j=Math.floor((pz-R0)/step);j<(pz+R0)/step&&n<JUMLAH_RUMPUT;j++){
   const x=(i+hash(i,j))*step,z=(j+hash(j,i))*step,d=Math.hypot(x-px,z-pz);
-  if(d>R0||roadCells.has(cell(x,z))||houses.some(p=>Math.abs(x-p.x)<4.7&&Math.abs(z-p.z)<4.7))continue;
+  if(d>R0||hash(i+3,j+11)>tebal||roadCells.has(cell(x,z))||houses.some(p=>Math.abs(x-p.x)<4.7&&Math.abs(z-p.z)<4.7))continue;
   const k=(.6+.9*noise(x/3,z/3,999))*Math.min(1,(R0-d)/7);
   O.position.set(x,terrain(x,z),z);O.rotation.y=hash(i+9,j)*6.3;const tall=noise(x/7+50,z/7,999)>.66?2.1:1,dry=noise(x/9,z/9+70,999);O.scale.set(k,k*tall,k);O.updateMatrix();
   tint.setHSL(.27-dry*.13+hash(i,j+3)*.02,.45,.27+dry*.12).convertSRGBToLinear();grass.setColorAt(n,tint);grass.setMatrixAt(n++,O.matrix);
@@ -137,8 +137,11 @@ function roads(){roadCells.clear();
   for(let i=15;i<pts.length;i+=35){const p=pts[i],q=pts[i-1],l=Math.hypot(p.x-q.x,p.z-q.z)||1,side=pick([-1,1])*3.4;sign(p.x-(p.z-q.z)/l*side,p.z+(p.x-q.x)/l*side)}}
  for(let i=0;i<90;i++)sign(R(-300,300),R(-300,300));
  const rock=new THREE.DodecahedronGeometry(1,0);
- for(let i=0;i<(HP?500:1400);i++){const x=R(-330,330),z=R(-330,330);if(nearHouse(x,z,9)||roadCells.has(cell(x,z)))continue;
-  const k=acak()<.05?R(.8,1.6):R(.12,.45),o=new THREE.Mesh(rock.clone(),M.stone);o.position.set(x,terrain(x,z)+k*.2,z);o.scale.set(k,k*.6,k*R(.7,1.3));o.rotation.y=R(0,6.3);world.add(o);
+ for(let i=0;i<1400;i++){const x=R(-330,330),z=R(-330,330);if(nearHouse(x,z,9)||roadCells.has(cell(x,z)))continue;
+  const k=acak()<.05?R(.8,1.6):R(.12,.45),sz=R(.7,1.3),ry=R(0,6.3);
+  // angka acak & batu besar (bertabrakan) sama di semua perangkat; HP hanya melewati kerikil hiasan
+  if(HP&&i>=500&&k<=.6)continue;
+  const o=new THREE.Mesh(rock.clone(),M.stone);o.position.set(x,terrain(x,z)+k*.2,z);o.scale.set(k,k*.6,k*sz);o.rotation.y=ry;world.add(o);
   if(k>.6)solids.push({x1:x-k*.8,x2:x+k*.8,z1:z-k*.8,z2:z+k*.8,y1:o.position.y-1,y2:o.position.y+k})}}
 // gabungkan mesh per material agar ringan
 function bake(){world.updateMatrixWorld(true);const by=new Map(),v=new THREE.Vector3();
@@ -383,6 +386,7 @@ function titikRumah(i,lx,lz,ly=.15){const H=houses[i],v=new THREE.Vector3(lx,0,l
 const urutanRumah=()=>{const a=houses[0];return houses.map((h,i)=>[Math.hypot(h.x-a.x,h.z-a.z),i]).sort((p,q)=>p[0]-q[0]).map(p=>p[1])};
 const diDalam=(x,z,y)=>houses.some(H=>Math.abs(x-H.x)<(H.k%2?3.5:4)&&Math.abs(z-H.z)<(H.k%2?4:3.5)&&(y===undefined||y<H.y+7));
 function pintuDekat(p){return doors.findIndex(d=>Math.hypot(d.x-p.x,d.z-p.z)<2.4&&Math.abs(d.y-(p.y-1.6))<1.8)}
-return{grup:scene,bangun,update,pijak,jalan,titikRumah,urutanRumah,diDalam,pintuDekat,tanah:(x,z)=>terrain(x,z),pintu:()=>doors,
+function kualitas(q){sun.castShadow=q.bayang;if(tebal!==q.rumput){tebal=q.rumput;if(houses?.length)growGrass(gx,gz)}}
+return{kualitas,grup:scene,bangun,update,pijak,jalan,titikRumah,urutanRumah,diDalam,pintuDekat,tanah:(x,z)=>terrain(x,z),pintu:()=>doors,
  kabut:horizon,env:()=>scene.environment};
 }
