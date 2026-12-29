@@ -1,0 +1,196 @@
+diff --git a/game.html b/game.html
+index 81053f8..a1f47a8 100644
+--- a/game.html
++++ b/game.html
+@@ -90,6 +90,7 @@ body.main.multi #chat{display:block}body.kunci #chat{display:none}
+ .pilihLevel select{flex:1;font:inherit;color:inherit;background:#000;border:0;border-bottom:2px solid #e8e4cf55;padding:4px}
+ #chat:is(:hover,:focus-visible),#mic:is(:hover,:focus-visible),#atur:is(:hover,:focus-visible){background:#e8e4cf}
+ body.admin #mic{display:none!important}body.admin #chat{right:auto;left:20px;top:auto;bottom:170px}
++body.nyata canvas{image-rendering:auto}body.nyata #vhs{display:none}body.nyata #hud{text-shadow:0 1px 3px #000}
+ </style></head><body>
+ <div id="notif" role="status" hidden></div><div id="dialog" role="alertdialog" hidden><p id="teksDialog"></p><button id="tutupDialog">Oke</button></div><button id="chat">Chat</button><div id="log" aria-live="polite"></div><form id="formChat" hidden><input id="pesanChat" maxlength="80" placeholder="ketik pesan" aria-label="Pesan chat" autocomplete="off" enterkeyhint="send"><button>Kirim</button></form><div id="vhs"></div><div id="flash"></div><button id="penuh">⛶ Layar penuh</button><div id="stik"><i></i></div><button id="lari">Lari</button><div id="putar">Putar HP ke mode lanskap agar lebih nyaman</div><div id="cross">+</div><div id="hud"></div><a id="back" href="./index.html#pengalaman">← Portofolio</a>
+ <button id="ganti">Ganti pemain</button><button id="use">Ambil</button><button id="jongkok">Jongkok</button>
+@@ -100,10 +101,11 @@ body.admin #mic{display:none!important}body.admin #chat{right:auto;left:20px;top
+ <nav><input id="nick" placeholder="nickname kamu" maxlength="12" aria-label="Nickname" autocomplete="off"><button id="solo">Main sendiri</button><button id="host">Buat room (maks. 4)</button>
+ <label class="pilihLevel">Level room <select id="level"><option value="0">Lanjut checkpoint</option><option value="1">Level 1 (baru)</option><option value="2">Level 2 (baru)</option><option value="3">Level 3 (baru)</option></select></label>
+ <label class="pilihLevel">Kualitas <select id="kualitas"><option value="otomatis">Otomatis</option><option value="rendah">Rendah</option><option value="sedang">Sedang</option><option value="tinggi">Tinggi</option></select></label>
++<label class="pilihLevel">Gaya <select id="gaya"><option value="ps1">PS1</option><option value="realistis">Realistis (berat, baru level 1)</option></select></label>
+ <span class="gabung"><input id="code" placeholder="kode room" size="9" maxlength="6" aria-label="Kode room"><button id="join">Gabung</button></span>
+ <button id="batal" hidden>Batalkan room</button>
+ <button id="reset">Hapus checkpoint</button></nav><div id="msg" role="status"></div><p style="font-size:.8em;opacity:.6">Admin situs dapat memantau room multiplayer, mendengar voice chat, dan ikut chat.</p>
+ <details><summary>Cara main</summary><dl><dt>WASD, mouse</dt><dd>jalan dan melihat</dd><dt>Klik / E</dt><dd>ambil atau pakai</dd><dt>Shift, C, Spasi</dt><dd>lari, jongkok, lompat</dd><dt>Enter / T</dt><dd>chat (multiplayer)</dd><dt>V, Esc</dt><dd>mic, lepas mouse</dd><dt>Di HP</dt><dd>geser kiri untuk jalan, kanan untuk melihat</dd></dl></details>
+ <p class="awas">Pakai headphone. Ada jumpscare dan layar berkedip.</p>
+ <small>Model: "PSX Horror Entity" oleh puck_psx, "PSX Horror Creature" oleh RunBun Studios, "Smily horror monster" oleh Bento (CC BY 4.0); "Destare PSX Analog Horror" oleh Stare (CC BY-ND 4.0). Pemain: "Wiz - Konosuba" oleh Glayer3d (CC BY-NC 4.0), "Character_Male_GreenJacket" oleh Wardster, "Asian Girl PS1/PS2 Character" oleh McPato (CC BY 4.0). Sumber: Sketchfab.</small></div>
+-<script type="module" src="game.js?v=26"></script><div style="position:fixed;right:4px;bottom:2px;font-size:9px;opacity:.55;color:#fff;pointer-events:none;z-index:2">Poolrooms: That one larry (Sketchfab), CC BY 4.0</div></body></html>
++<script type="module" src="game.js?v=27"></script><div style="position:fixed;right:4px;bottom:2px;font-size:9px;opacity:.55;color:#fff;pointer-events:none;z-index:2">Poolrooms: That one larry (Sketchfab), CC BY 4.0</div></body></html>
+diff --git a/game.js b/game.js
+index 7fdf105..507ee68 100644
+--- a/game.js
++++ b/game.js
+@@ -35,16 +35,24 @@ let mutu = 'otomatis', skala = 1; // skala hanya turun/naik di mode otomatis
+ try { const m = localStorage.getItem('siaran-kualitas'); if (Object.hasOwn(PRESET, m)) mutu = m; } catch {}
+ let Q = PRESET[mutu] || PRESET[HP ? 'sedang' : 'tinggi'];
+ renderer.shadowMap.enabled = Q.bayang; renderer.shadowMap.type = THREE.PCFShadowMap; // hanya matahari desa yang berbayang
++// ! gaya grafis, terpisah dari kualitas. 'ps1' bawaan; 'realistis' untuk sementara hanya level 1
++let GAYA = 'ps1', nyata = null, levelGaya = 0;
++try { if (localStorage.getItem('siaran-gaya') === 'realistis') GAYA = 'realistis'; } catch {}
++const tingkat = () => Object.values(PRESET).indexOf(Q);
+ function resize() { // resolusi rendah ala PS1
+     const a = innerWidth / innerHeight;
+     const t = Math.round((desaAktif ? Q.desa || innerHeight : Q.t) * skala); // desa luas: resolusi lebih tajam
+-    renderer.setSize(Math.round(t * a), t, false);
++    if (nyata && levelGaya === 1) { // resolusi asli (maks. 1.5x), diskalakan menurut kualitas
++        const u = Math.round(innerHeight * Math.min(devicePixelRatio, 1.5) * [.5, .75, 1][tingkat()] * skala);
++        renderer.setSize(Math.round(u * a), u, false); nyata.ukuran(Math.round(u * a), u);
++    } else renderer.setSize(Math.round(t * a), t, false);
+     cam.aspect = a; cam.updateProjectionMatrix();
+ }
+ addEventListener('resize', resize); resize();
+ 
+ // ! efek PS1: vertex bergetar
+ function ps1(mat) {
++    if (GAYA === 'realistis') return; // tanpa getaran vertex
+     mat.onBeforeCompile = sh => sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>',
+         '#include <project_vertex>\ngl_Position.xy = floor(gl_Position.xy / gl_Position.w * vec2(160.,120.) + .5) / vec2(160.,120.) * gl_Position.w;');
+ }
+@@ -96,6 +104,22 @@ const dindingMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(S, 3.2, S), ne
+ dindingMesh.frustumCulled = false; ps1(dindingMesh.material); scene.add(dindingMesh);
+ const dasar = box(35 * S, .2, 35 * S, 0, -.1, 0, karpet);
+ const atap = box(35 * S, .2, 35 * S, 0, 3.3, 0, plafon);
++if (GAYA === 'realistis') try {
++    const { buatRealistis } = await import('./realistis.js?v=1');
++    nyata = await buatRealistis(THREE, renderer, scene, cam, senter, dindingMesh, dasar, atap);
++} catch (e) { console.error(e); GAYA = 'ps1'; } // gagal dimuat: tetap bisa main
++function gayaLevel(level) {
++    if (!nyata) return;
++    levelGaya = level;
++    const aktif = level === 1;
++    renderer.shadowMap.enabled = aktif || Q.bayang;
++    senter.position.set(aktif ? .25 : 0, aktif ? -.2 : 0, 0); // digeser dari mata supaya bayangan senter terlihat
++    if (aktif) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; nyata.atur(tingkat()); }
++    else senter.castShadow = false;
++    document.body.classList.toggle('nyata', aktif);
++    scene.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
++    resize();
++}
+ const lampuPlafon = new THREE.Group(); scene.add(lampuPlafon);
+ const neon = new THREE.MeshBasicMaterial({ color: 0x8a8550 });
+ for (let z = 1; z < N; z += 2) for (let x = 1; x < N; x += 4) {
+@@ -1338,7 +1362,13 @@ $('kualitas').onchange = e => {
+     try { localStorage.setItem('siaran-kualitas', mutu); } catch {}
+     renderer.shadowMap.enabled = Q.bayang; desa?.kualitas(Q);
+     scene.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
+-    resize();
++    resize(); gayaLevel(st.level);
++};
++$('gaya').value = GAYA;
++$('gaya').onchange = e => {
++    if (HP && e.target.value === 'realistis' && !confirm('Mode Realistis berat untuk HP: bisa patah-patah dan cepat panas. Lanjut?')) return void (e.target.value = GAYA);
++    try { localStorage.setItem('siaran-gaya', e.target.value); } catch {}
++    location.reload();
+ };
+ // pacing: jadwal tetap, jadi rata-rata tepat 60 (HP 30) juga di layar 90/120/144 Hz
+ const TARGET = HP ? 30 : 60, JEDA = 1000 / TARGET;
+@@ -1352,7 +1382,11 @@ function ukurFps(kini) {
+     if (lama < 1000) return;
+     const fps = hitung * 1000 / lama, i = renderer.info.render; lama = hitung = 0;
+     if (meterFps) meterFps.textContent = `FPS ${fps.toFixed(0)}\ndraw call ${i.calls}\nsegitiga ${i.triangles}\nresolusi ${renderer.domElement.height}p`;
+-    if (mutu !== 'otomatis' || !main) return;
++    if (!main) return;
++    if (HP && nyata && levelGaya === 1 && fps < TARGET * .85 && tingkat() > 0) { // HP kewalahan: turunkan satu tingkat
++        Q = Object.values(PRESET)[tingkat() - 1]; gayaLevel(1); return notif('Kualitas diturunkan supaya lancar.');
++    }
++    if (mutu !== 'otomatis') return;
+     const lambat = fps < TARGET * .85;
+     lancarBerturut = fps > TARGET * .95 ? lancarBerturut + 1 : 0;
+     const baru = lambat ? Math.max(.6, skala - .1) : lancarBerturut >= 5 ? Math.min(1, skala + .1) : skala;
+@@ -1364,7 +1398,7 @@ renderer.setAnimationLoop(kini => {
+     ukurFps(kini);
+     if (meterFps) renderer.info.reset();
+     const dt = Math.min(clock.getDelta(), .05);
+-    if (st.benih !== dibangun) { bangun(); cobaKu = -1; }
++    if (st.benih !== dibangun) { bangun(); cobaKu = -1; gayaLevel(st.level); }
+     if (st.coba !== cobaKu) { cobaKu = st.coba; bangkit(); }
+     const penonton = modeAdmin === 'tonton' || modeAdmin === 'terbang';
+     if (penonton) { // admin: tidak punya badan, tidak dihitung, tidak bisa tertangkap
+@@ -1543,7 +1577,8 @@ renderer.setAnimationLoop(kini => {
+         kamEtalase.aspect = cam.aspect; kamEtalase.position.set(0, 1, 3.2);
+         kamEtalase.setViewOffset(1000 * cam.aspect, 1000, -250 * cam.aspect, 0, 1000 * cam.aspect, 1000);
+         renderer.render(etalase, kamEtalase);
+-    } else renderer.render(scene, cam);
++    } else if (nyata && levelGaya === 1) { neon.color.multiplyScalar(4); nyata.render(waktu); } // neon terang supaya kena bloom
++    else renderer.render(scene, cam);
+ });
+ 
+ // ! admin (lihat admin.js). Room hanya melapor setelah admin membuktikan kuncinya
+diff --git a/realistis.js b/realistis.js
+new file mode 100644
+index 0000000..37e181d
+--- /dev/null
++++ b/realistis.js
+@@ -0,0 +1,65 @@
++// Gaya "Realistis": hanya tampilan (level 1). Tidak boleh memakai acak() atau mengubah geometri posisi.
++// Semua tekstur dibuat sendiri lewat kode di sini, jadi tidak ada aset pihak ketiga.
++const A = 'https://esm.sh/three@0.160.0/examples/jsm/postprocessing/';
++
++export async function buatRealistis(THREE, renderer, scene, cam, senter, dinding, lantai, atap) {
++    const [{ EffectComposer }, { RenderPass }, { SSAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(
++        ['EffectComposer', 'RenderPass', 'SSAOPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass'].map(n => import(`${A}${n}.js`)));
++    const U = 512;
++    const bintik = (g, n, w, r) => { g.fillStyle = w; for (let i = 0; i < n; i++) g.fillRect(Math.random() * U, Math.random() * U, r, r); };
++    function bahan(ulang, kasar, kuat, lukis) {
++        const c = document.createElement('canvas'); c.width = c.height = U;
++        const g = c.getContext('2d', { willReadFrequently: true }); lukis(g);
++        const d = g.getImageData(0, 0, U, U).data, terang = (x, y) => d[(((y + U) % U) * U + (x + U) % U) * 4] / 255;
++        const n = g.createImageData(U, U), r = g.createImageData(U, U);
++        for (let y = 0; y < U; y++) for (let x = 0; x < U; x++) {
++            const i = (y * U + x) * 4, dx = (terang(x - 1, y) - terang(x + 1, y)) * kuat, dy = (terang(x, y + 1) - terang(x, y - 1)) * kuat, p = Math.hypot(dx, dy, 1);
++            n.data.set([128 + 127 * dx / p, 128 + 127 * dy / p, 128 + 127 / p, 255], i);
++            const k = 255 * Math.min(1, kasar + (.5 - terang(x, y)) * .35); r.data.set([k, k, k, 255], i);
++        }
++        const tekstur = (sumber, warna) => {
++            const t = new THREE.CanvasTexture(sumber); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ulang, ulang);
++            t.anisotropy = renderer.capabilities.getMaxAnisotropy(); if (warna) t.colorSpace = THREE.SRGBColorSpace; return t;
++        };
++        const peta = data => { const k = document.createElement('canvas'); k.width = k.height = U; k.getContext('2d').putImageData(data, 0, 0); return tekstur(k); };
++        return new THREE.MeshStandardMaterial({ map: tekstur(c, true), normalMap: peta(n), roughnessMap: peta(r), roughness: 1 });
++    }
++    dinding.material = bahan(1, .8, 1, g => {
++        g.fillStyle = '#a89a62'; g.fillRect(0, 0, U, U);
++        g.fillStyle = '#948650'; for (let x = 0; x < U; x += 64) { g.fillRect(x, 0, 12, U); g.fillRect(x + 32, 0, 3, U); }
++        bintik(g, 14000, '#0001', 3); bintik(g, 5000, '#fff1', 2);
++        for (let i = 0; i < 14; i++) {
++            const x = Math.random() * (U - 80) + 40, w = 10 + Math.random() * 30, t = 100 + Math.random() * 300, a = g.createLinearGradient(0, 0, 0, t);
++            a.addColorStop(0, '#3a280c66'); a.addColorStop(1, '#3a280c00'); g.fillStyle = a; g.fillRect(x, 0, w, t);
++        }
++        g.fillStyle = '#4a3820'; g.fillRect(0, 470, U, 42); g.fillStyle = '#6b5432'; g.fillRect(0, 470, U, 6);
++    });
++    lantai.material = bahan(32, .95, 1.5, g => { g.fillStyle = '#665b36'; g.fillRect(0, 0, U, U); bintik(g, 30000, '#0004', 3); bintik(g, 14000, '#c9b97833', 2); });
++    atap.material = bahan(21, .9, 1.5, g => {
++        g.fillStyle = '#a39e85'; g.fillRect(0, 0, U, U); bintik(g, 9000, '#0003', 3);
++        g.fillStyle = '#35332a'; for (const p of [0, 256]) { g.fillRect(p, 0, 7, U); g.fillRect(0, p, U, 7); }
++    });
++    for (const m of [dinding, lantai, atap]) m.castShadow = m.receiveShadow = true;
++    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
++    senter.shadow.mapSize.set(1024, 1024); senter.shadow.bias = -.001; senter.shadow.normalBias = .03;
++
++    const komposer = new EffectComposer(renderer);
++    const ssao = new SSAOPass(scene, cam, 512, 512); ssao.kernelRadius = .35; ssao.minDistance = .0005; ssao.maxDistance = .02;
++    const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .45, .4, .9);
++    const film = new ShaderPass({ // color grading (bayangan kehijauan, terang hangat), vignette, butiran film
++        uniforms: { tDiffuse: { value: null }, waktu: { value: 0 } },
++        vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
++        fragmentShader: `uniform sampler2D tDiffuse; uniform float waktu; varying vec2 v;
++void main(){ vec3 c = texture2D(tDiffuse, v).rgb; float l = dot(c, vec3(.299, .587, .114));
++    c = mix(vec3(l), c, .82) * mix(vec3(.9, 1.02, 1.04), vec3(1.07, 1., .9), smoothstep(.1, .7, l));
++    c *= 1. - .55 * smoothstep(.35, .85, distance(v, vec2(.5)));
++    c += (fract(sin(dot(v * 913. + fract(waktu), vec2(12.9898, 78.233))) * 43758.5453) - .5) * .035;
++    gl_FragColor = vec4(c, 1.); }`,
++    });
++    for (const p of [new RenderPass(scene, cam), ssao, bloom, new OutputPass(), film]) komposer.addPass(p);
++    return {
++        atur(tingkat) { ssao.enabled = tingkat > 1; bloom.enabled = tingkat > 0; senter.castShadow = tingkat > 0; },
++        ukuran(w, h) { komposer.setSize(w, h); },
++        render(waktu) { film.uniforms.waktu.value = waktu; komposer.render(); },
++    };
++}

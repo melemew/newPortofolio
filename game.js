@@ -35,16 +35,24 @@ let mutu = 'otomatis', skala = 1; // skala hanya turun/naik di mode otomatis
 try { const m = localStorage.getItem('siaran-kualitas'); if (Object.hasOwn(PRESET, m)) mutu = m; } catch {}
 let Q = PRESET[mutu] || PRESET[HP ? 'sedang' : 'tinggi'];
 renderer.shadowMap.enabled = Q.bayang; renderer.shadowMap.type = THREE.PCFShadowMap; // hanya matahari desa yang berbayang
+// ! gaya grafis, terpisah dari kualitas. 'ps1' bawaan; 'realistis' untuk sementara hanya level 1
+let GAYA = 'ps1', nyata = null, levelGaya = 0;
+try { if (localStorage.getItem('siaran-gaya') === 'realistis') GAYA = 'realistis'; } catch {}
+const tingkat = () => Object.values(PRESET).indexOf(Q);
 function resize() { // resolusi rendah ala PS1
     const a = innerWidth / innerHeight;
     const t = Math.round((desaAktif ? Q.desa || innerHeight : Q.t) * skala); // desa luas: resolusi lebih tajam
-    renderer.setSize(Math.round(t * a), t, false);
+    if (nyata && levelGaya === 1) { // resolusi asli (maks. 1.5x), diskalakan menurut kualitas
+        const u = Math.round(innerHeight * Math.min(devicePixelRatio, 1.5) * [.5, .75, 1][tingkat()] * skala);
+        renderer.setSize(Math.round(u * a), u, false); nyata.ukuran(Math.round(u * a), u);
+    } else renderer.setSize(Math.round(t * a), t, false);
     cam.aspect = a; cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
 // ! efek PS1: vertex bergetar
 function ps1(mat) {
+    if (GAYA === 'realistis') return; // tanpa getaran vertex
     mat.onBeforeCompile = sh => sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\ngl_Position.xy = floor(gl_Position.xy / gl_Position.w * vec2(160.,120.) + .5) / vec2(160.,120.) * gl_Position.w;');
 }
@@ -96,6 +104,22 @@ const dindingMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(S, 3.2, S), ne
 dindingMesh.frustumCulled = false; ps1(dindingMesh.material); scene.add(dindingMesh);
 const dasar = box(35 * S, .2, 35 * S, 0, -.1, 0, karpet);
 const atap = box(35 * S, .2, 35 * S, 0, 3.3, 0, plafon);
+if (GAYA === 'realistis') try {
+    const { buatRealistis } = await import('./realistis.js?v=1');
+    nyata = await buatRealistis(THREE, renderer, scene, cam, senter, dindingMesh, dasar, atap);
+} catch (e) { console.error(e); GAYA = 'ps1'; } // gagal dimuat: tetap bisa main
+function gayaLevel(level) {
+    if (!nyata) return;
+    levelGaya = level;
+    const aktif = level === 1;
+    renderer.shadowMap.enabled = aktif || Q.bayang;
+    senter.position.set(aktif ? .25 : 0, aktif ? -.2 : 0, 0); // digeser dari mata supaya bayangan senter terlihat
+    if (aktif) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; nyata.atur(tingkat()); }
+    else senter.castShadow = false;
+    document.body.classList.toggle('nyata', aktif);
+    scene.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
+    resize();
+}
 const lampuPlafon = new THREE.Group(); scene.add(lampuPlafon);
 const neon = new THREE.MeshBasicMaterial({ color: 0x8a8550 });
 for (let z = 1; z < N; z += 2) for (let x = 1; x < N; x += 4) {
@@ -1338,7 +1362,13 @@ $('kualitas').onchange = e => {
     try { localStorage.setItem('siaran-kualitas', mutu); } catch {}
     renderer.shadowMap.enabled = Q.bayang; desa?.kualitas(Q);
     scene.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
-    resize();
+    resize(); gayaLevel(st.level);
+};
+$('gaya').value = GAYA;
+$('gaya').onchange = e => {
+    if (HP && e.target.value === 'realistis' && !confirm('Mode Realistis berat untuk HP: bisa patah-patah dan cepat panas. Lanjut?')) return void (e.target.value = GAYA);
+    try { localStorage.setItem('siaran-gaya', e.target.value); } catch {}
+    location.reload();
 };
 // pacing: jadwal tetap, jadi rata-rata tepat 60 (HP 30) juga di layar 90/120/144 Hz
 const TARGET = HP ? 30 : 60, JEDA = 1000 / TARGET;
@@ -1352,7 +1382,11 @@ function ukurFps(kini) {
     if (lama < 1000) return;
     const fps = hitung * 1000 / lama, i = renderer.info.render; lama = hitung = 0;
     if (meterFps) meterFps.textContent = `FPS ${fps.toFixed(0)}\ndraw call ${i.calls}\nsegitiga ${i.triangles}\nresolusi ${renderer.domElement.height}p`;
-    if (mutu !== 'otomatis' || !main) return;
+    if (!main) return;
+    if (HP && nyata && levelGaya === 1 && fps < TARGET * .85 && tingkat() > 0) { // HP kewalahan: turunkan satu tingkat
+        Q = Object.values(PRESET)[tingkat() - 1]; gayaLevel(1); return notif('Kualitas diturunkan supaya lancar.');
+    }
+    if (mutu !== 'otomatis') return;
     const lambat = fps < TARGET * .85;
     lancarBerturut = fps > TARGET * .95 ? lancarBerturut + 1 : 0;
     const baru = lambat ? Math.max(.6, skala - .1) : lancarBerturut >= 5 ? Math.min(1, skala + .1) : skala;
@@ -1364,7 +1398,7 @@ renderer.setAnimationLoop(kini => {
     ukurFps(kini);
     if (meterFps) renderer.info.reset();
     const dt = Math.min(clock.getDelta(), .05);
-    if (st.benih !== dibangun) { bangun(); cobaKu = -1; }
+    if (st.benih !== dibangun) { bangun(); cobaKu = -1; gayaLevel(st.level); }
     if (st.coba !== cobaKu) { cobaKu = st.coba; bangkit(); }
     const penonton = modeAdmin === 'tonton' || modeAdmin === 'terbang';
     if (penonton) { // admin: tidak punya badan, tidak dihitung, tidak bisa tertangkap
@@ -1543,7 +1577,8 @@ renderer.setAnimationLoop(kini => {
         kamEtalase.aspect = cam.aspect; kamEtalase.position.set(0, 1, 3.2);
         kamEtalase.setViewOffset(1000 * cam.aspect, 1000, -250 * cam.aspect, 0, 1000 * cam.aspect, 1000);
         renderer.render(etalase, kamEtalase);
-    } else renderer.render(scene, cam);
+    } else if (nyata && levelGaya === 1) { neon.color.multiplyScalar(4); nyata.render(waktu); } // neon terang supaya kena bloom
+    else renderer.render(scene, cam);
 });
 
 // ! admin (lihat admin.js). Room hanya melapor setelah admin membuktikan kuncinya
